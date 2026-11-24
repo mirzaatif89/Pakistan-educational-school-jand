@@ -46,6 +46,8 @@ const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const SCHOOL_APPS_DIR = path.join(UPLOADS_DIR, 'school_apps');
 const SCHOOL_APP_FILE_RECORD = path.join(DATA_DIR, 'school_app.json');
 const MOBILE_STORE_DIR = path.join(DATA_DIR, 'mobile_api_store');
+const STUDENT_PERFORMANCE_FILE = path.join(MOBILE_STORE_DIR, 'student_performance.json');
+const STUDENT_RESULTS_FILE = path.join(MOBILE_STORE_DIR, 'student_results.json');
 const ONLINE_ADMISSIONS_FILE = path.join(MOBILE_STORE_DIR, 'online_admissions.json');
 const COMPLAINTS_FILE = path.join(MOBILE_STORE_DIR, 'complaints.json');
 const ADMIN_CREDENTIALS_FILE = path.join(DATA_DIR, 'admin_credentials.json');
@@ -56,6 +58,7 @@ const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 fs.mkdirSync(SCHOOL_APPS_DIR, { recursive: true });
+fs.mkdirSync(MOBILE_STORE_DIR, { recursive: true });
 
 const corsOptions = {
     origin: true,
@@ -171,6 +174,7 @@ const MODULE_KEYS = [
     'messages',
     'special_notices',
     'online_admissions',
+    'student_scheduling',
     'exams',
     'revenue',
     'settings',
@@ -204,7 +208,8 @@ const ALLOWED_HOME_PAGES = new Set([
     'permissions.html',
     'branch_registration.html',
     'aboutme.html',
-    'student_portal.html'
+    'student_portal.html',
+    'student_performance.html'
 ]);
 
 function buildModuleSet(defaultAccess = 'none', overrides = {}) {
@@ -247,6 +252,7 @@ const defaultPermissions = {
             homePage: 'dashboard.html',
             permissions: buildModuleSet('none', {
                 dashboard: 'manage',
+                student_scheduling: 'manage',
                 students: 'manage',
                 teachers: 'manage',
                 staff: 'manage',
@@ -275,6 +281,7 @@ const defaultPermissions = {
             homePage: 'dashboard.html',
             permissions: buildModuleSet('none', {
                 dashboard: 'view',
+                student_scheduling: 'edit',
                 students: 'manage',
                 teachers: 'view',
                 staff: 'view',
@@ -1582,6 +1589,189 @@ app.delete('/api/online-admissions/:id', (req, res) => {
     const applications = writeOnlineAdmissions(readOnlineAdmissions().filter((item) => String(item.id) !== String(req.params.id)));
     if (io) io.emit('online_admissions_update', applications);
     res.json({ success: true, deleted: true, applications });
+});
+
+function mobileCollectionFile(storeName) {
+    const safeName = String(storeName || '').replace(/[^a-z0-9_-]/gi, '_').toLowerCase();
+    return path.join(MOBILE_STORE_DIR, `${safeName}.json`);
+}
+
+function readMobileCollection(storeName) {
+    try {
+        const parsed = JSON.parse(fs.readFileSync(mobileCollectionFile(storeName), 'utf8'));
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_error) {
+        return [];
+    }
+}
+
+function writeMobileCollection(storeName, items = []) {
+    const records = Array.isArray(items) ? items : [];
+    fs.mkdirSync(MOBILE_STORE_DIR, { recursive: true });
+    fs.writeFileSync(mobileCollectionFile(storeName), JSON.stringify(records, null, 2), 'utf8');
+    return records;
+}
+
+function saveMobileCollectionRecord(storeName, payload = {}, prefix = 'REC') {
+    const records = readMobileCollection(storeName);
+    const now = new Date().toISOString();
+    const record = {
+        ...(payload && typeof payload === 'object' ? payload : {}),
+        id: String(payload?.id || `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+        createdAt: payload?.createdAt || now,
+        updatedAt: now
+    };
+    const index = records.findIndex((item) => String(item.id) === record.id);
+    if (index >= 0) records[index] = { ...records[index], ...record };
+    else records.unshift(record);
+    return { record, records: writeMobileCollection(storeName, records) };
+}
+
+function registerMobileCollectionRoutes({ route, storeName, recordsKey, itemKey, prefix }) {
+    app.get(`/api/${route}`, (_req, res) => res.json({ success: true, [recordsKey]: readMobileCollection(storeName) }));
+    app.post(`/api/${route}`, (req, res) => {
+        const { record, records } = saveMobileCollectionRecord(storeName, req.body || {}, prefix);
+        if (io) io.emit(`${storeName}_update`, records);
+        res.json({ success: true, [itemKey]: record, [recordsKey]: records });
+    });
+    app.delete(`/api/${route}/:id`, (req, res) => {
+        const records = writeMobileCollection(storeName, readMobileCollection(storeName).filter((item) => String(item.id) !== String(req.params.id)));
+        if (io) io.emit(`${storeName}_update`, records);
+        res.json({ success: true, deleted: true, [recordsKey]: records });
+    });
+}
+
+registerMobileCollectionRoutes({ route: 'cafe/contracts', storeName: 'cafe_contracts', recordsKey: 'contracts', itemKey: 'contract', prefix: 'CAFE' });
+registerMobileCollectionRoutes({ route: 'transport/assignments', storeName: 'transport_assignments', recordsKey: 'assignments', itemKey: 'assignment', prefix: 'TRN' });
+registerMobileCollectionRoutes({ route: 'student-quiz-submissions', storeName: 'student_quiz_submissions', recordsKey: 'submissions', itemKey: 'submission', prefix: 'QUIZ-SUB' });
+registerMobileCollectionRoutes({ route: 'student-syllabus', storeName: 'student_syllabus', recordsKey: 'syllabus', itemKey: 'syllabusItem', prefix: 'SYL' });
+registerMobileCollectionRoutes({ route: 'result-publish-schedules', storeName: 'result_publish_schedules', recordsKey: 'schedules', itemKey: 'schedule', prefix: 'RESULT-SCHEDULE' });
+registerMobileCollectionRoutes({ route: 'teacher-assigned-classes', storeName: 'teacher_assigned_classes', recordsKey: 'assignedClasses', itemKey: 'assignedClass', prefix: 'TCLASS' });
+registerMobileCollectionRoutes({ route: 'library/issues', storeName: 'library_issues', recordsKey: 'issues', itemKey: 'issue', prefix: 'LIB' });
+
+app.get('/api/teacher-salaries', (_req, res) => {
+    const stored = readMobileCollection('teacher_salaries').find((item) => item.id === 'salary-map');
+    return res.json({ success: true, salaries: stored?.salaries && typeof stored.salaries === 'object' ? stored.salaries : {} });
+});
+
+app.post('/api/teacher-salaries', (req, res) => {
+    const salaries = req.body?.salaries && typeof req.body.salaries === 'object' && !Array.isArray(req.body.salaries) ? req.body.salaries : {};
+    const records = readMobileCollection('teacher_salaries').filter((item) => item.id !== 'salary-map');
+    records.unshift({ id: 'salary-map', salaries, updatedAt: new Date().toISOString() });
+    writeMobileCollection('teacher_salaries', records);
+    return res.json({ success: true, salaries });
+});
+
+app.post('/api/library/issues/:id/return', (req, res) => {
+    const records = readMobileCollection('library_issues');
+    const index = records.findIndex((item) => String(item.id) === String(req.params.id));
+    if (index < 0) return res.status(404).json({ success: false, message: 'Library issue not found.' });
+    records[index] = { ...records[index], status: 'Returned', returnDate: req.body?.returnDate || new Date().toISOString().slice(0, 10), updatedAt: new Date().toISOString() };
+    const issues = writeMobileCollection('library_issues', records);
+    if (io) io.emit('library_issues_update', issues);
+    return res.json({ success: true, issue: records[index], issues });
+});
+
+app.get('/api/fees/fine-charge', (_req, res) => res.json({ success: true, fineCharges: readMobileCollection('fee_fine_charges') }));
+app.post('/api/fees/fine-charge', (req, res) => {
+    const { record, records } = saveMobileCollectionRecord('fee_fine_charges', req.body || {}, 'FINE');
+    return res.json({ success: true, fineCharge: record, fineCharges: records });
+});
+
+function normalizeStudentPerformanceRecord(record = {}) {
+    const item = record && typeof record === 'object' ? record : {};
+    const date = String(item.performanceDate || item.date || new Date().toISOString().slice(0, 10));
+    return {
+        ...item,
+        id: String(item.id || `PERF-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+        studentId: String(item.studentId || '').trim(),
+        studentName: String(item.studentName || '').trim(),
+        classGrade: String(item.classGrade || '').trim(),
+        section: String(item.section || item.classSection || 'General').trim() || 'General',
+        subject: String(item.subject || '').trim(),
+        examType: String(item.examType || '').trim(),
+        examYear: String(item.examYear || '').trim(),
+        obtainedMarks: item.obtainedMarks == null || item.obtainedMarks === '' ? null : Number(item.obtainedMarks),
+        totalMarks: item.totalMarks == null || item.totalMarks === '' ? null : Number(item.totalMarks),
+        percentage: Number(item.percentage || 0),
+        grade: String(item.grade || '').trim(),
+        skill: String(item.skill || '').trim(),
+        learningOutcome: String(item.learningOutcome || '').trim(),
+        rating: String(item.rating || '').trim(),
+        excellentDescription: String(item.excellentDescription || '').trim(),
+        satisfactoryDescription: String(item.satisfactoryDescription || '').trim(),
+        needsPracticeDescription: String(item.needsPracticeDescription || '').trim(),
+        performanceDate: date,
+        performanceMonth: String(item.performanceMonth || date.slice(0, 7)),
+        remarks: String(item.remarks || '').trim(),
+        updatedAtLabel: new Date().toISOString()
+    };
+}
+
+app.get('/api/student-performance', authenticateToken, (req, res) => {
+    const studentId = String(req.query.studentId || '').trim();
+    const subject = String(req.query.subject || '').trim().toLowerCase();
+    const performances = readJsonArrayFile(STUDENT_PERFORMANCE_FILE, normalizeStudentPerformanceRecord)
+        .filter((item) => (!studentId || item.studentId === studentId) && (!subject || item.subject.toLowerCase() === subject))
+        .sort((a, b) => String(b.performanceDate).localeCompare(String(a.performanceDate)) || a.subject.localeCompare(b.subject) || a.skill.localeCompare(b.skill));
+    return res.json({ success: true, performances });
+});
+
+app.post('/api/student-performance', authenticateToken, (req, res) => {
+    const items = Array.isArray(req.body) ? req.body : [req.body || {}];
+    if (!items.length || items.some((item) => !String(item?.studentId || '').trim() || !String(item?.subject || '').trim())) {
+        return res.status(400).json({ success: false, message: 'Student and subject are required.' });
+    }
+    const existing = readJsonArrayFile(STUDENT_PERFORMANCE_FILE, normalizeStudentPerformanceRecord);
+    const updates = items.map(normalizeStudentPerformanceRecord);
+    const byId = new Map(existing.map((item) => [item.id, item]));
+    updates.forEach((item) => byId.set(item.id, item));
+    const performances = writeJsonArrayFile(STUDENT_PERFORMANCE_FILE, [...byId.values()], normalizeStudentPerformanceRecord);
+    if (io) io.emit('student_performance_update', { studentId: updates[0].studentId, performances });
+    return res.json({ success: true, performances });
+});
+
+app.delete('/api/student-performance', authenticateToken, (req, res) => {
+    const recordId = String(req.query.recordId || '').trim();
+    if (!recordId) return res.status(400).json({ success: false, message: 'Performance record id is required.' });
+    const existing = readJsonArrayFile(STUDENT_PERFORMANCE_FILE, normalizeStudentPerformanceRecord);
+    const performances = writeJsonArrayFile(STUDENT_PERFORMANCE_FILE, existing.filter((item) => item.id !== recordId), normalizeStudentPerformanceRecord);
+    return res.json({ success: true, performances });
+});
+
+app.delete('/api/student-performance/:studentId', authenticateToken, (req, res) => {
+    const studentId = String(req.params.studentId || '').trim();
+    const existing = readJsonArrayFile(STUDENT_PERFORMANCE_FILE, normalizeStudentPerformanceRecord);
+    const performances = writeJsonArrayFile(STUDENT_PERFORMANCE_FILE, existing.filter((item) => item.studentId !== studentId), normalizeStudentPerformanceRecord);
+    return res.json({ success: true, performances });
+});
+
+app.get('/api/student-results', authenticateToken, (req, res) => {
+    const studentId = String(req.query.studentId || '').trim();
+    const results = readJsonArrayFile(STUDENT_RESULTS_FILE, normalizeStudentPerformanceRecord)
+        .filter((item) => !studentId || item.studentId === studentId)
+        .sort((a, b) => String(b.performanceDate).localeCompare(String(a.performanceDate)));
+    return res.json({ success: true, results });
+});
+
+app.post('/api/student-results', authenticateToken, (req, res) => {
+    const items = Array.isArray(req.body) ? req.body : [req.body || {}];
+    if (!items.length || items.some((item) => !String(item?.studentId || '').trim() || !String(item?.subject || '').trim())) {
+        return res.status(400).json({ success: false, message: 'Student and subject are required.' });
+    }
+    const existing = readJsonArrayFile(STUDENT_RESULTS_FILE, normalizeStudentPerformanceRecord);
+    const byId = new Map(existing.map((item) => [item.id, item]));
+    items.map(normalizeStudentPerformanceRecord).forEach((item) => byId.set(item.id, item));
+    const results = writeJsonArrayFile(STUDENT_RESULTS_FILE, [...byId.values()], normalizeStudentPerformanceRecord);
+    if (io) io.emit('student_results_update', results);
+    return res.json({ success: true, results });
+});
+
+app.delete('/api/student-results/:id', authenticateToken, (req, res) => {
+    const results = writeJsonArrayFile(STUDENT_RESULTS_FILE,
+        readJsonArrayFile(STUDENT_RESULTS_FILE, normalizeStudentPerformanceRecord).filter((item) => item.id !== String(req.params.id)),
+        normalizeStudentPerformanceRecord);
+    return res.json({ success: true, results });
 });
 
 app.get('/api/complaints', (req, res) => {

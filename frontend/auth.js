@@ -115,6 +115,7 @@
         'students.html': { moduleKey: 'students', defaultHome: 'students.html', label: 'Students', icon: 'users' },
         'families.html': { moduleKey: 'families', defaultHome: 'dashboard.html', label: 'Families', icon: 'home' },
         'student_scheduling.html': { moduleKey: 'student_scheduling', defaultHome: 'dashboard.html', label: 'Student Scheduling', icon: 'calendar-clock' },
+        'student_performance.html': { moduleKey: 'student_scheduling', defaultHome: 'dashboard.html', label: 'Student Performance', icon: 'trending-up' },
         'assignments.html': { moduleKey: 'student_scheduling', defaultHome: 'dashboard.html', label: 'Assignments', icon: 'upload' },
         'assignment_uploading.html': { moduleKey: 'student_scheduling', defaultHome: 'dashboard.html', label: 'Upload Assignments', icon: 'file-up' },
         'student_timetable.html': { moduleKey: 'student_scheduling', defaultHome: 'dashboard.html', label: 'Class Timetable', icon: 'calendar-clock' },
@@ -691,6 +692,7 @@
             const schedulingNavPages = {
                 'student_scheduling.html': new Set([
                     'student_scheduling.html',
+                    'student_performance.html',
                     'assignments.html',
                     'assignment_uploading.html',
                     'student_timetable.html',
@@ -726,9 +728,12 @@
                 { type: 'link', page: 'banners.html', label: 'Banners', icon: 'image' },
                 { type: 'link', page: 'ads.html', label: 'Ads', icon: 'ad' },
                 { type: 'link', page: 'online_admissions.html', label: 'Online Admissions', icon: 'clipboard-list' },
+                { type: 'link', page: 'student_performance.html', label: 'Student Performance', icon: 'trending-up' },
                 { type: 'link', page: 'classes.html', label: 'Classes', icon: 'school' },
                 { type: 'link', page: 'students.html', label: 'Students', icon: 'users' },
-                { type: 'link', page: 'student_scheduling.html', label: 'Students Scheduling', icon: 'calendar-clock' },
+                { type: 'dropdown', label: 'Students Scheduling', icon: 'calendar-clock', children: [
+                    { page: 'student_scheduling.html', label: 'Scheduling & Modules', icon: 'calendar-clock' }
+                ] },
                 { type: 'link', page: 'families.html', label: 'Families', icon: 'home' },
                 { type: 'link', page: 'teachers.html', label: 'Teachers', icon: 'book-open' },
                 { type: 'link', page: 'teacher_scheduling.html', label: 'Teachers Scheduling', icon: 'calendar-days' },

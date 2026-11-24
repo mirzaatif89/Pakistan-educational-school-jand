@@ -63,6 +63,7 @@ const FALLBACK_ROUTE_TO_PAGE = {
     students: 'students.html',
     families: 'families.html',
     student_scheduling: 'student_scheduling.html',
+    student_performance: 'student_performance.html',
     assignments: 'assignments.html',
     assignment_uploading: 'assignment_uploading.html',
     student_timetable: 'student_timetable.html',
@@ -3243,6 +3244,8 @@ function ensureAdminSidebarCompleteness() {
         { page: 'dashboard.html', label: 'Dashboard', icon: 'layout-dashboard' },
         { page: 'banners.html', label: 'Banners', icon: 'image' },
         { page: 'ads.html', label: 'Ads', icon: 'ad' },
+        { page: 'online_admissions.html', label: 'Online Admissions', icon: 'clipboard-list' },
+        { page: 'student_performance.html', label: 'Student Performance', icon: 'trending-up' },
         { page: 'classes.html', label: 'Classes', icon: 'school' },
         { page: 'students.html', label: 'Students', icon: 'users' },
         { page: 'student_scheduling.html', label: 'Students Scheduling', icon: 'calendar-clock' },
@@ -3318,6 +3321,7 @@ function renderAdminSidebarSequence() {
     const schedulingNavPages = {
         'student_scheduling.html': new Set([
             'student_scheduling.html',
+            'student_performance.html',
             'assignments.html',
             'assignment_uploading.html',
             'student_timetable.html',
@@ -3350,9 +3354,13 @@ function renderAdminSidebarSequence() {
         { type: 'link', page: 'dashboard.html', label: 'Dashboard', icon: 'layout-dashboard' },
         { type: 'link', page: 'banners.html', label: 'Banners', icon: 'image' },
         { type: 'link', page: 'ads.html', label: 'Ads', icon: 'ad' },
+        { type: 'link', page: 'online_admissions.html', label: 'Online Admissions', icon: 'clipboard-list' },
+        { type: 'link', page: 'student_performance.html', label: 'Student Performance', icon: 'trending-up' },
         { type: 'link', page: 'classes.html', label: 'Classes', icon: 'school' },
         { type: 'link', page: 'students.html', label: 'Students', icon: 'users' },
-        { type: 'link', page: 'student_scheduling.html', label: 'Students Scheduling', icon: 'calendar-clock' },
+        { type: 'dropdown', label: 'Students Scheduling', icon: 'calendar-clock', children: [
+            { page: 'student_scheduling.html', label: 'Scheduling & Modules', icon: 'calendar-clock' }
+        ] },
         { type: 'link', page: 'families.html', label: 'Families', icon: 'home' },
         { type: 'link', page: 'teachers.html', label: 'Teachers', icon: 'book-open' },
         { type: 'link', page: 'teacher_scheduling.html', label: 'Teachers Scheduling', icon: 'calendar-days' },
@@ -4802,7 +4810,22 @@ function updateDashboardStats() {
 
     updateDashboardComplaintStats();
     updateDashboardBannerStats();
+    updateDashboardLocalRecordStats();
     updateActivePortalLogins();
+}
+
+function updateDashboardLocalRecordStats() {
+    const notificationCount = document.getElementById('dashNotificationCount');
+    const notificationDetail = document.getElementById('dashNotificationDetail');
+    const notifications = getArrayData(STORAGE_KEY_NOTIFICATIONS);
+    if (notificationCount) notificationCount.textContent = String(notifications.length);
+    if (notificationDetail) notificationDetail.textContent = `${notifications.length} saved notifications`;
+
+    const visitorCount = document.getElementById('dashVisitorCount');
+    const visitorDetail = document.getElementById('dashVisitorDetail');
+    const visitors = getArrayData('eduCore_visitor_books');
+    if (visitorCount) visitorCount.textContent = String(visitors.length);
+    if (visitorDetail) visitorDetail.textContent = `${visitors.length} recorded visitors`;
 }
 
 function updateDashboardComplaintStats() {

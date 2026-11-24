@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Exams - Pakistan Educational School System Jand</title>
+    <link rel="icon" type="image/jpeg" href="/images/logo.png">
+    <link rel="stylesheet" href="style.css?v=1">
+    <link rel="stylesheet" href="student_schedule_theme.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .performance-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:0 0 14px}
+        .performance-steps.co-curriculum-mode{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+        .performance-step{box-sizing:border-box;min-width:0;min-height:0;padding:11px 13px;border:1px solid #cfe3dc;border-radius:12px;background:#fff;color:#64748b;font-weight:800;line-height:1.4;display:block;align-items:flex-start;gap:6px}
+        #stepSubjects,#stepSkills{display:none!important}
+        .performance-step:has(.step-select){display:block}
+        .performance-step.active{color:#176b4a;border-color:#35a56e;background:#effaf4;box-shadow:0 8px 20px rgba(53,165,110,.12)}
+        .performance-layout{display:block}
+        .performance-layout > .performance-panel:first-child{display:none}
+        .step-select{box-sizing:border-box;display:block;width:100%;margin-top:7px;min-height:36px;padding:6px 9px;border:1px solid #cfe3dc;border-radius:8px;background:#fff;font:inherit;color:#24483a}
+        #sectionStepSelect:disabled{display:none}
+        .class-select{box-sizing:border-box;width:100%;min-height:44px;border:1px solid #cfe3dc;border-radius:10px;padding:10px;background:#fff;font:inherit;color:#24483a}
+        .performance-panel{background:#fff;border:1px solid #cfe3dc;border-radius:12px;padding:18px;box-shadow:0 12px 28px rgba(15,23,42,.06)}
+        .performance-panel h2{font-size:1.05rem;color:#153d2e;margin:0 0 14px}
+        .choice-list{display:grid;gap:9px;max-height:540px;overflow:auto;padding-right:4px}
+        .choice-button{width:100%;border:1px solid #d7e7e0;border-radius:10px;background:#f9fcfa;color:#24483a;padding:12px 13px;text-align:left;cursor:pointer;font:inherit;font-weight:750;display:flex;justify-content:space-between;align-items:center;gap:10px}
+        .choice-button:hover,.choice-button.active{border-color:#35a56e;background:#edf9f2;color:#176b4a}
+        .choice-meta{display:block;font-size:.75rem;color:#71847c;font-weight:600;margin-top:3px}
+        .empty-state{padding:28px 18px;border:1px dashed #cbd5e1;border-radius:10px;text-align:center;color:#64748b;background:#f8fafc}
+        .performance-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px}
+        .performance-heading h2{margin:0}
+        .subject-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+        .marks-table-wrap{overflow:auto;border:1px solid #dcebe5;border-radius:10px;background:#fff}.marks-table{width:100%;min-width:850px;border-collapse:collapse}.marks-table th,.marks-table td{padding:10px;border-bottom:1px solid #e3eee9;text-align:left}.marks-table th{background:#f5faf7;color:#426554;font-size:.78rem;text-transform:uppercase}.marks-table input{width:100%;min-width:90px;box-sizing:border-box;border:1px solid #cbded5;border-radius:7px;padding:8px;font:inherit}.marks-table .subject-name{font-weight:800;color:#153d2e}.marks-row-save{white-space:nowrap}
+        .marks-table .all-subjects-total th{background:#e8f5ee;color:#153d2e;font-size:.88rem;font-weight:900;text-transform:none;border-top:2px solid #35a56e}
+        .marks-delete-button{margin-left:6px;background:#fff1f2!important;color:#be123c!important;border:1px solid #fecdd3!important}
+        .subject-card{border:1px solid #d7e7e0;border-radius:10px;background:#fbfefd;padding:14px;text-align:left;cursor:pointer;font:inherit;color:#24483a}
+        .subject-card:hover{border-color:#35a56e;background:#effaf4}
+        .subject-card strong{display:block;margin-bottom:4px}
+        .exam-type-card{display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:14px;align-items:end;margin:0 0 14px;padding:14px;border:1px solid #dcebe5;border-radius:10px;background:#f8fcfa}
+        @media(max-width:650px){.exam-type-card{grid-template-columns:1fr}}
+        .table-wrap{overflow:auto}
+        .performance-table{width:100%;border-collapse:collapse;min-width:850px}
+        .performance-table th,.performance-table td{padding:10px 9px;border-bottom:1px solid #e3eee9;text-align:left;vertical-align:top}
+        .performance-table th{font-size:.75rem;text-transform:uppercase;color:#426554;background:#f5faf7}
+        .skill-input,.outcome-input,.date-input,.month-input,.filter-input,.filter-select,.performance-textarea{box-sizing:border-box;width:100%;min-height:40px;border:1px solid #cbded5;border-radius:8px;padding:8px 10px;font:inherit;background:#fff}
+        .performance-textarea{min-height:92px;resize:vertical;line-height:1.45}
+        .form-strip,.print-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;margin-bottom:14px;padding:12px;border:1px solid #dcebe5;border-radius:10px;background:#f8fcfa}
+        .field-label{display:grid;gap:6px;color:#48675a;font-weight:800;font-size:.82rem}
+        .portfolio-field{font-size:1.05rem;min-height:40px;align-content:start}
+        #performanceModal .performance-form-grid:first-of-type{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+        #performanceModal .performance-form-grid:first-of-type .field-label:has(#modalPerformanceMonth){order:2;width:220px}
+        #performanceModal .performance-form-grid:first-of-type .portfolio-field{order:1;width:220px}
+        #performanceModal #modalPerformanceMonth{width:220px}
+        #performanceModal .performance-form-grid:first-of-type{position:relative}
+        #performanceModal #addNewPerformance{position:absolute;top:0;right:0}
+        #performanceModal .performance-form-grid:nth-of-type(2){grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+        #performanceModal #modalSkill,#performanceModal #modalLearningOutcome{min-height:76px;max-height:96px}
+        #performanceModal .rubric-grid{gap:14px;margin-top:2px}
+        #performanceModal .rubric-card{padding:12px;background:#f8fcfa;box-shadow:0 3px 10px rgba(15,61,46,.04)}
+        #performanceModal .rubric-card .performance-textarea{min-height:82px;max-height:105px}
+        #performanceModal .rubric-card.is-disabled{opacity:.55}
+        .action-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+        .action-button{border:0;border-radius:9px;background:#35a56e;color:#fff;padding:10px 14px;font-weight:850;cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+        .action-button.secondary{background:#eef8f2;color:#176b4a;border:1px solid #bfe2d0}
+        .action-button.danger{background:#fff1f2;color:#be123c;border:1px solid #fecdd3}
+        .action-button:disabled{opacity:.55;cursor:not-allowed}
+        .back-link{display:inline-flex;align-items:center;gap:7px;color:#176b4a;font-weight:800;text-decoration:none;margin-bottom:12px}
+        .record-list{display:grid;gap:8px;margin-top:14px}
+        .record-card{border:1px solid #dcebe5;border-radius:10px;padding:10px 12px;background:#fbfefd}
+        .record-card strong{color:#153d2e}.record-card-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+        .badge{display:inline-flex;padding:4px 9px;border-radius:999px;background:#e8f7ef;color:#176b4a;font-weight:850;font-size:.78rem}
+        .print-divider{border:0;border-top:1px solid #dcebe5;margin:18px 0}
+        .performance-modal{position:fixed;inset:0;z-index:4000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.45);padding:18px}
+        .performance-modal.open{display:flex}
+        .performance-dialog{width:min(980px,100%);max-height:92vh;overflow:auto;background:#fff;border:1px solid #cfe3dc;border-radius:14px;box-shadow:0 24px 70px rgba(15,23,42,.22)}
+        .performance-dialog-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:18px 20px;border-bottom:1px solid #e3eee9;background:#f8fcfa}
+        .performance-dialog-head h2{margin:0;color:#153d2e;font-size:1.18rem}.performance-dialog-head p{margin:.3rem 0 0;color:#64748b}
+        .modal-close{width:38px;height:38px;border:1px solid #cfe3dc;border-radius:9px;background:#fff;color:#176b4a;display:grid;place-items:center;cursor:pointer}
+        .performance-form{display:grid;gap:14px;padding:18px 20px}
+        .performance-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        .rubric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        .rubric-card{border:1px solid #dcebe5;border-radius:10px;background:#fbfefd;padding:12px}
+        .rubric-card .field-label{color:#176b4a}
+        .modal-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:0 20px 20px}
+        @media(max-width:900px){.performance-layout{grid-template-columns:1fr}.performance-steps{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.performance-heading{display:grid}.performance-form-grid,.rubric-grid{grid-template-columns:1fr}}
+    </style>
+    <link rel="stylesheet" href="school-theme.css?v=2">
+</head>
+<body>
+<div class="dashboard-container">
+    <aside class="sidebar"><div class="logo-section"><img class="sidebar-logo-img" src="/images/logo.png" alt="Pakistan Educational School System Jand logo"><span class="sidebar-school-name">Pakistan Educational School System<br>Jand</span></div><nav class="nav-links"></nav><a href="settings.html" class="user-profile"><div class="avatar">A</div><div class="user-info"><h4>Administrator</h4><p>Admin</p></div></a></aside>
+    <main class="main-content">
+        <a class="back-link" href="student_scheduling.html"><i data-lucide="arrow-left" width="18"></i> Back to Student Scheduling</a>
+        <header class="header"><div><h1>Student Exams</h1><p style="color:var(--text-secondary);margin-top:.3rem">Select a student, exam year, and enter subject marks and grades.</p></div></header>
+        <div class="performance-steps"><div class="performance-step active" id="stepClass">1. Select Class<select class="step-select" id="classStepSelect"><option value="">Select Class</option></select><select class="step-select" id="sectionStepSelect" disabled><option value="">Select Section</option></select></div><div class="performance-step" id="stepStudent">2. Select Student<select class="step-select" id="studentStepSelect" disabled><option value="">Select Student</option></select></div><div class="performance-step" id="stepSubjects" hidden><select class="step-select" id="subjectStepSelect" disabled><option value="">Select Subject</option></select></div><div class="performance-step" id="stepSkills" hidden></div></div>
+        <section class="performance-layout">
+            <div class="performance-panel"><h2 id="choiceTitle">Select Class</h2><select class="class-select" id="choiceList"><option value="">Loading classes...</option></select></div>
+            <div class="performance-panel" id="workspace"><div class="empty-state"><i data-lucide="school" width="32"></i><p>Select a class to view its students.</p></div></div>
+        </section>
+    </main>
+</div>
+<script src="auth.js?v=3"></script>
+<script src="script.js?v=3"></script>
+<script src="student_schedule_sections.js"></script>
+<script>
+(() => {
+    const apiBase = typeof getApiBaseUrl === 'function' ? getApiBaseUrl() : `${location.origin}/api`;
+    const token = sessionStorage.getItem('eduCore_token') || '';
+    const headers = () => ({ 'Content-Type':'application/json', ...(token ? { Authorization:`Bearer ${token}` } : {}) });
+    const PERFORMANCE_CACHE_KEY = 'eduCore_student_skill_performance';
+    const canonicalClasses = ['Play Group','Nursarry','Prep','Class One','Class Two','Class Three','Class Four','Class Five','Class Six','Class Seven','Class Eight','Class Nine','Class Ten','Graduate'];
+    const juniorSubjects = ['English','Urdu','Mathematics','Science','Social Study','Islamiyat','Nazra','Math'];
+    const seniorSubjects = ['English','Urdu','Mathematics','Science','Social Study','Islamiyat','Nazra','Math'];
+    const ratings = ['Excellent','Satisfactory','Needs Practice'];
+    const rubricSuggestions = {
+        modalExcellent: [
+            'Consistently demonstrates excellent understanding and completes work independently.',
+            'Applies learned concepts confidently and accurately.',
+            'Shows strong participation, effort, and attention to detail.',
+            'Completes tasks creatively with very little guidance.'
+        ],
+        modalSatisfactory: [
+            'Demonstrates a satisfactory understanding of the learning outcome.',
+            'Completes work with occasional guidance and support.',
+            'Shows steady progress and participates appropriately in class.',
+            'Applies most concepts correctly and is developing confidence.'
+        ],
+        modalNeedsPractice: [
+            'Needs additional practice to strengthen understanding of the concept.',
+            'Requires regular guidance to complete the task confidently.',
+            'Should improve accuracy and apply the skill more consistently.',
+            'Would benefit from revision and focused practice at home.'
+        ]
+    };
+    const performanceMode = new URLSearchParams(location.search).get('section') || location.hash.replace(/^#/, '').trim();
+    let students = [];
+    let courses = [];
+    let scheduledSubjects = [];
+    let selectedClass = '';
+    let selectedStudentSection = '';
+    let selectedStudent = null;
+    let selectedSubject = '';
+    let selectedExamType = 'Mid Term';
+    let selectedExamYear = String(new Date().getFullYear());
+    let selectedSection = 'Portfolio Skills Assessment Summary';
+    let saved = [];
+    let attendanceStore = {};
+    let examResults = [];
+    let teacherAssignedSubjects = null;
+    let teacherAssignments = null;
+    const isTeacherPortal = JSON.parse(sessionStorage.getItem('loggedInUser') || 'null')?.role === 'Teacher';
+    const teacherQuery = new URLSearchParams(location.search);
+    const teacherEmbedded = isTeacherPortal && teacherQuery.get('embedded') === 'teacher';
+    const choiceTitle = document.getElementById('choiceTitle');
+    const choiceList = document.getElementById('choiceList');
+    const classStepSelect = document.getElementById('classStepSelect');
+    const sectionStepSelect = document.getElementById('sectionStepSelect');
+    const studentStepSelect = document.getElementById('studentStepSelect');
+    const subjectStepSelect = document.getElementById('subjectStepSelect');
+    const workspace = document.getElementById('workspace');
+    const steps = [document.getElementById('stepClass'), document.getElementById('stepStudent'), document.getElementById('stepSubjects'), document.getElementById('stepSkills')];
+    if (performanceMode === 'co-curriculum' || performanceMode === 'participation') {
+        document.getElementById('stepSubjects').style.display = 'none';
+        document.querySelector('.performance-steps')?.classList.add('co-curriculum-mode');
+        document.getElementById('stepSkills').firstChild.textContent = performanceMode === 'co-curriculum' ? '3. Co-Curriculum Performance' : '3. Participant Report';
+    }
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const norm = value => String(value || '').trim().toLowerCase().replace(/\s+/g,' ');
+    const examTypeName = value => typeof normalizeSchoolExamType === 'function' ? normalizeSchoolExamType(value) : String(value || 'Mid Term').trim();
+    function assignmentSubjects(assignment = {}) {
+        const values = assignment.assignedSubjects || assignment.subjects || assignment.subject || '';
+        return (Array.isArray(values) ? values : String(values).split(/[,|]/)).map(value => String(value || '').trim()).filter(Boolean);
+    }
+    function teacherAssignmentMatches(className, section = '', subject = '') {
+        if (!teacherEmbedded || !Array.isArray(teacherAssignments)) return false;
+        return teacherAssignments.some(assignment => {
+            if (norm(assignment.className || assignment.classGrade) !== norm(className)) return false;
+            const assignedSection = norm(assignment.section);
+            if (assignedSection && assignedSection !== 'general' && assignedSection !== norm(section || 'General')) return false;
+            const subjects = assignmentSubjects(assignment);
+            const permittedSubjects = subjects.length ? subjects : (teacherAssignedSubjects || []);
+            return permittedSubjects.length > 0 && (!subject || permittedSubjects.some(value => norm(value) === norm(subject)));
+        });
+    }
+    function teacherStudentIsAssigned(student) {
+        return !teacherEmbedded || teacherAssignmentMatches(student.classGrade, student.section || 'General');
+    }
+    const logoSrc = new URL('/images/logo.png', location.href).href;
+    const today = () => {
+        const date = new Date();
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    };
+    const thisMonth = () => today().slice(0, 7);
+    const performanceIdFor = record => String(record.id || `PERF-${record.studentId}-${record.subject}-${record.examType || 'Mid Term'}-${record.performanceDate}-${record.skill || 'summary'}`).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 255);
+    const subjectMarksId = (subject, examType = selectedExamType, examYear = selectedExamYear) => `MARKS-${selectedStudent?.id || 'student'}-${subject}-${examType}-${examYear}`.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 255);
+    function subjectMarksRecord(subject, examType = selectedExamType, examYear = selectedExamYear) { return saved.find(record => record.skill === '__subject_marks__' && norm(record.subject) === norm(subject) && norm(examTypeName(record.examType || 'Mid Term')) === norm(examTypeName(examType)) && String(record.examYear || new Date(record.performanceDate || '').getFullYear()) === String(examYear)) || {}; }
+    function gradeForPercentage(percentage) { if (percentage >= 90) return 'A+'; if (percentage >= 80) return 'A'; if (percentage >= 70) return 'B'; if (percentage >= 60) return 'C'; if (percentage >= 50) return 'D'; return 'F'; }
+
+    function getLocalPerformanceRecords(studentId = '') {
+        const records = JSON.parse(localStorage.getItem(PERFORMANCE_CACHE_KEY) || '[]');
+        return records.filter(record => !studentId || String(record.studentId) === String(studentId));
+    }
+
+    function mergePerformanceRecords(primary = [], fallback = []) {
+        const merged = new Map();
+        [...fallback, ...primary].forEach(record => {
+            if (!record || !record.skill) return;
+            const id = performanceIdFor(record);
+            merged.set(id, { ...record, id });
+        });
+        return [...merged.values()].sort((a, b) => String(b.performanceDate || '').localeCompare(String(a.performanceDate || '')));
+    }
+
+    function saveLocalPerformanceRecord(record) {
+        const normalized = { ...record, id: performanceIdFor(record) };
+        const records = JSON.parse(localStorage.getItem(PERFORMANCE_CACHE_KEY) || '[]');
+        const next = [normalized, ...records.filter(item => String(item.id) !== String(normalized.id))];
+        localStorage.setItem(PERFORMANCE_CACHE_KEY, JSON.stringify(next));
+        return normalized;
+    }
+
+    function deleteLocalPerformanceRecord(recordId) {
+        const records = JSON.parse(localStorage.getItem(PERFORMANCE_CACHE_KEY) || '[]');
+        localStorage.setItem(PERFORMANCE_CACHE_KEY, JSON.stringify(records.filter(record => String(record.id) !== String(recordId))));
+    }
+
+    function setSteps(number) {
+        steps.forEach((el, index) => el.classList.toggle('active', index < number));
+    }
+
+    function classNames() {
+        if (teacherEmbedded && Array.isArray(teacherAssignments)) {
+            return [...new Map(teacherAssignments.map(item => [norm(item.className || item.classGrade), String(item.className || item.classGrade || '').trim()]).filter(([key, value]) => key && value)).values()];
+        }
+        const found = [...canonicalClasses, ...students.map(s => s.classGrade), ...courses.map(c => c.classGrade)]
+            .map(value => String(value || '').trim())
+            .filter(Boolean);
+        return [...new Map(found.map(value => [norm(value), value])).values()];
+    }
+
+    function subjectsForClass() {
+        const excludedReportSubjects = new Set(['participation', 'co-curriculum', 'co curriculum']);
+        const assignedToStudent = Array.isArray(selectedStudent?.subjects)
+            ? selectedStudent.subjects
+            : String(selectedStudent?.subjects || '').split(/[,|]/).map(value => value.trim()).filter(Boolean);
+        const classSectionMatches = item => norm(item.classGrade) === norm(selectedClass)
+            && (!String(item.section || '').trim() || norm(item.section) === norm(selectedStudentSection));
+        const scheduledTitles = [
+            ...courses.filter(classSectionMatches).map(c => String(c.title || c.subject || '').trim()),
+            ...scheduledSubjects.filter(classSectionMatches).map(item => String(item.subject || item.title || '').trim())
+        ].filter(Boolean);
+        const titles = [
+            ...scheduledTitles,
+            ...saved.map(record => String(record.subject || '').trim())
+        ].filter(value => value && !excludedReportSubjects.has(norm(value)));
+        const fixedSubjects = ['Play Group','Nursarry','Prep'].some(name => norm(name) === norm(selectedClass)) ? juniorSubjects : seniorSubjects;
+        const baseSubjects = [...new Map([...(scheduledTitles.length ? [] : fixedSubjects), ...assignedToStudent, ...titles].map(value => [norm(value), value])).values()];
+        if (teacherEmbedded) {
+            const scopedAssignments = teacherAssignments.filter(item => norm(item.className || item.classGrade) === norm(selectedClass)
+                && (!String(item.section || '').trim() || norm(item.section) === norm(selectedStudentSection || 'General') || norm(item.section) === 'general'));
+            const explicitSubjects = [...new Set(scopedAssignments.flatMap(assignmentSubjects))];
+            const scopedSubjects = explicitSubjects.length ? explicitSubjects : teacherAssignedSubjects || [];
+            return baseSubjects.filter(subject => scopedSubjects.some(assigned => norm(assigned) === norm(subject)));
+        }
+        if (Array.isArray(teacherAssignedSubjects)) {
+            return baseSubjects.filter(subject => teacherAssignedSubjects.some(assigned => norm(assigned) === norm(subject)));
+        }
+        return baseSubjects;
+    }
+
+    function renderClasses() {
+        choiceTitle.textContent = 'Select Class';
+        choiceList.innerHTML = '<option value="">Select Class</option>' + classNames().map(name => `<option value="${esc(name)}">${esc(name)} (${students.filter(student => norm(student.classGrade) === norm(name)).length})</option>`).join('');
+        choiceList.value = selectedClass;
+        choiceList.onchange = () => choiceList.value && selectClass(choiceList.value);
+        classStepSelect.innerHTML = '<option value="">Select Class</option>' + classNames().map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+        classStepSelect.value = selectedClass;
+        classStepSelect.onchange = () => classStepSelect.value && selectClass(classStepSelect.value, '');
+        const assignedSections = teacherEmbedded ? teacherAssignments.filter(item => norm(item.className || item.classGrade) === norm(selectedClass)).map(item => String(item.section || '').trim()).filter(Boolean) : [];
+        const sectionOptions = [...new Set((teacherEmbedded && assignedSections.length ? assignedSections : students.filter(student => norm(student.classGrade) === norm(selectedClass) && teacherStudentIsAssigned(student)).map(student => String(student.section || 'General').trim())).filter(Boolean))].sort();
+        sectionStepSelect.disabled = !selectedClass || sectionOptions.length < 2;
+        sectionStepSelect.innerHTML = '<option value="">Select Section</option>' + sectionOptions.map(section => `<option value="${esc(section)}">${esc(section)}</option>`).join('');
+        sectionStepSelect.value = selectedStudentSection;
+        sectionStepSelect.onchange = () => sectionStepSelect.value && selectClass(selectedClass, sectionStepSelect.value);
+    }
+
+    function selectClass(name, section = '') {
+        if (teacherEmbedded && !classNames().some(value => norm(value) === norm(name))) {
+            workspace.innerHTML = '<div class="empty-state">Access is limited to your assigned classes.</div>';
+            return;
+        }
+        selectedClass = name;
+        const assignedSections = teacherEmbedded ? teacherAssignments.filter(item => norm(item.className || item.classGrade) === norm(name)).map(item => String(item.section || '').trim()).filter(Boolean) : [];
+        const availableSections = [...new Set((teacherEmbedded && assignedSections.length ? assignedSections : students.filter(student => norm(student.classGrade) === norm(name) && teacherStudentIsAssigned(student)).map(student => String(student.section || 'General').trim())).filter(Boolean))];
+        selectedStudentSection = section || (availableSections.length === 1 ? availableSections[0] : '');
+        selectedStudent = null;
+        selectedSubject = '';
+        saved = [];
+        setSteps(2);
+        renderClasses();
+        const list = students.filter(student => norm(student.classGrade) === norm(name) && norm(student.section || 'General') === norm(selectedStudentSection || 'General') && teacherStudentIsAssigned(student));
+        studentStepSelect.disabled = !list.length;
+        studentStepSelect.innerHTML = '<option value="">Select Student</option>' + list.map(student => `<option value="${esc(student.id)}">${esc(student.fullName || 'Unnamed Student')}</option>`).join('');
+        studentStepSelect.value = '';
+        subjectStepSelect.disabled = true;
+        subjectStepSelect.innerHTML = '<option value="">Select Subject</option>';
+        studentStepSelect.onchange = () => studentStepSelect.value && selectStudent(studentStepSelect.value);
+        workspace.innerHTML = `<div class="empty-state">${list.length ? 'Select a student from the Student dropdown above.' : 'No students found in this class section.'}</div>`;
+    }
+
+    async function selectStudent(id) {
+        selectedStudent = students.find(student => String(student.id) === String(id));
+        if (!selectedStudent || !teacherStudentIsAssigned(selectedStudent)) {
+            selectedStudent = null;
+            workspace.innerHTML = '<div class="empty-state">Access is limited to students in your assigned class and section.</div>';
+            return;
+        }
+        setSteps(3);
+        workspace.innerHTML = '<div class="empty-state">Loading subjects...</div>';
+        saved = getLocalPerformanceRecords(id);
+        try {
+            const response = await fetch(`${apiBase}/student-results?studentId=${encodeURIComponent(id)}`, { headers: headers() });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'Exam marks could not be loaded.');
+            const markRows = (result.results || []).filter(record => record.subject && record.obtainedMarks !== '' && record.obtainedMarks != null).map(record => ({ ...record, examType: examTypeName(record.examType || record.termTitle || record.examName || 'Mid Term'), examYear: String(record.examYear || record.session || ''), skill: '__subject_marks__' }));
+            saved = mergePerformanceRecords(markRows, saved);
+        } catch (error) {
+            renderSubjects();
+            if (!saved.length) workspace.innerHTML = `<div class="empty-state">${esc(error.message || 'Exam marks could not be loaded.')}</div>`;
+            return;
+        }
+        renderSubjects();
+    }
+
+    function renderSubjects() {
+        if (performanceMode === 'co-curriculum') {
+            renderCoCurriculumEditor();
+            return;
+        }
+        if (performanceMode === 'participation') {
+            renderParticipationEditor();
+            return;
+        }
+        const subjects = subjectsForClass();
+        subjectStepSelect.disabled = !subjects.length;
+        subjectStepSelect.innerHTML = '<option value="">Select Subject</option>' + subjects.map(subject => `<option value="${esc(subject)}">${esc(subject)}</option>`).join('');
+        subjectStepSelect.value = '';
+        subjectStepSelect.disabled = true;
+        subjectStepSelect.onchange = () => {};
+        const storedYears = saved.map(record => Number(record.examYear || String(record.performanceDate || '').slice(0, 4))).filter(year => Number.isFinite(year) && year > 0);
+        const years = [...new Set([...Array.from({length: 11}, (_, index) => new Date().getFullYear() - index), ...storedYears])].sort((a,b) => b-a);
+        workspace.innerHTML = `<div class="performance-heading"><div><h2>${esc(selectedStudent.fullName)}</h2><span class="choice-meta">${esc(selectedClass)} - Roll No: ${esc(selectedStudent.rollNo || selectedStudent.studentCode || '-')}</span></div></div><div class="exam-type-card"><label class="field-label" for="marksExamYear">Report Year<select class="date-input" id="marksExamYear">${years.map(year => `<option value="${year}">${year}</option>`).join('')}</select></label><label class="field-label" for="marksExamType">Exams Type<select class="date-input" id="marksExamType"><option>First Term</option><option>Mid Term</option><option>Third Term</option><option>Final</option></select></label><span class="choice-meta">Percentage and grade are calculated from marks. Grade can be edited.</span></div><div class="marks-table-wrap"><table class="marks-table"><thead><tr><th>Subject</th><th>Obtain Marks</th><th>Total Marks</th><th>Grade</th><th>Percentage</th><th>Actions</th></tr></thead><tbody>${subjects.map(subject => { const r=subjectMarksRecord(subject); const obt=r.obtainedMarks ?? ''; const total=r.totalMarks ?? ''; const pct=Number(total)>0 ? Math.round(Number(obt)/Number(total)*100) : ''; return `<tr data-subject-row="${esc(subject)}"><td class="subject-name">${esc(subject)}</td><td><input type="number" min="0" step="1" class="obtain-marks" aria-label="${esc(subject)} obtain marks" value="${esc(obt === '' ? '' : Math.round(Number(obt)))}"></td><td><input type="number" min="1" step="1" class="total-marks" aria-label="${esc(subject)} total marks" value="${esc(total === '' ? '' : Math.round(Number(total)))}"></td><td><input type="text" maxlength="12" class="subject-grade" aria-label="${esc(subject)} grade" value="${esc(r.grade || '')}"></td><td class="marks-percentage">${pct === '' ? '-' : `${pct}%`}</td><td><button type="button" class="action-button secondary marks-row-save">Save</button><button type="button" class="action-button marks-delete-button marks-row-delete" aria-label="Delete ${esc(subject)} marks">Delete</button></td></tr>`; }).join('')}<tr class="all-subjects-total"><th>All Subjects</th><th id="allSubjectsObtained">-</th><th id="allSubjectsTotal">-</th><th id="allSubjectsGrade">-</th><th id="allSubjectsPercentage">-</th><th></th></tr></tbody></table></div>`;
+        const typeSelect = document.getElementById('marksExamType'); typeSelect.value = selectedExamType; typeSelect.onchange = () => { selectedExamType = typeSelect.value; renderSubjects(); };
+        const yearSelect = document.getElementById('marksExamYear'); yearSelect.value = selectedExamYear; yearSelect.onchange = () => { selectedExamYear = yearSelect.value; renderSubjects(); };
+        workspace.querySelectorAll('[data-subject-row]').forEach(row => { const obt=row.querySelector('.obtain-marks'), total=row.querySelector('.total-marks'), grade=row.querySelector('.subject-grade'), output=row.querySelector('.marks-percentage'); const update=()=>{const t=Number(total.value), o=Number(obt.value), pct=t>0&&obt.value!==''?(o/t*100):NaN; output.textContent=Number.isFinite(pct)?`${Math.round(pct)}%`:'-'; if(Number.isFinite(pct)) grade.value=gradeForPercentage(pct); updateAllSubjectsTotals();}; obt.oninput=total.oninput=update; row.querySelector('.marks-row-save').onclick=()=>saveSubjectMarks(row); row.querySelector('.marks-row-delete').onclick=()=>deleteSubjectMarks(row); });
+        updateAllSubjectsTotals();
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function updateAllSubjectsTotals() {
+        const marksRows = [...workspace.querySelectorAll('[data-subject-row]')].map(row => ({ obtained: row.querySelector('.obtain-marks').value, total: row.querySelector('.total-marks').value })).filter(record => record.obtained !== '' && record.total !== '' && Number(record.total) > 0 && Number.isFinite(Number(record.obtained)) && Number.isFinite(Number(record.total)));
+        const obtained = marksRows.reduce((sum, record) => sum + Number(record.obtained), 0);
+        const total = marksRows.reduce((sum, record) => sum + Number(record.total), 0);
+        const percentage = total > 0 ? Math.round(obtained / total * 100) : null;
+        document.getElementById('allSubjectsObtained').textContent = marksRows.length ? String(obtained) : '-';
+        document.getElementById('allSubjectsTotal').textContent = marksRows.length ? String(total) : '-';
+        document.getElementById('allSubjectsPercentage').textContent = percentage == null ? '-' : percentage + '%';
+        document.getElementById('allSubjectsGrade').textContent = percentage == null ? '-' : gradeForPercentage(percentage);
+    }
+
+    function renderLegacySkillEditor(subject) {
+        selectedSubject = subject;
+        selectedSection = 'Portfolio Skills Assessment Summary';
+        const sections = ['Portfolio Skills Assessment Summary','Performance Task','Learning Attitude'];
+        workspace.innerHTML = `<div class="performance-heading"><div><h2>${esc(subject)} Report</h2><span class="choice-meta">${esc(selectedStudent.fullName)} - ${esc(selectedClass)}</span></div><button type="button" class="action-button secondary" id="backSubjects"><i data-lucide="arrow-left"></i> Subjects</button></div><div class="subject-grid">${sections.map(section => { const count = saved.filter(r => norm(r.subject)===norm(subject) && (r.assessmentSection || 'Portfolio Skills Assessment Summary')===section).length; return `<button type="button" class="subject-card section-open-card" data-section="${esc(section)}"><strong>${esc(section)}</strong><span class="choice-meta">${count} records · Click to open</span></button>`; }).join('')}</div>`;
+        document.getElementById('backSubjects').onclick = renderSubjects;
+        workspace.querySelectorAll('.section-open-card').forEach(card => card.onclick = () => renderSectionEditor(subject, card.dataset.section));
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function renderCoCurriculumEditor() {
+        setSteps(4);
+        const items = ['Project', 'Presentation', 'Practical Task', 'Activities'];
+        const levels = ['Advance', 'Proficient', 'Developing', 'Below 50% Beginning'];
+        const savedRatings = item => saved.filter(record => String(record.subject || '').toLowerCase() === 'co-curriculum' && String(record.skill || '').toLowerCase().startsWith(`${item.toLowerCase()}__`)).map(record => String(record.skill || '').split('__')[1] || '');
+        workspace.innerHTML = `<div class="performance-heading"><div><h2>Co-Curriculum Performance</h2><span class="choice-meta">${esc(selectedStudent.fullName)} - ${esc(selectedClass)}</span></div></div><div style="overflow:auto;border:1px solid #cfe3dc;border-radius:12px;background:#fff"><table class="schedule-table" style="min-width:720px"><thead><tr><th colspan="5" style="text-align:center">Performance Task</th></tr><tr><th>Co-Curricular Activities</th>${levels.map(level => `<th>${esc(level)}${level === 'Advance' ? '<br>85-100%' : level === 'Proficient' ? '<br>70-84%' : level === 'Developing' ? '<br>50-69%' : '<br>Beginning'}</th>`).join('')}</tr></thead><tbody>${items.map(item => { const checked = savedRatings(item); return `<tr><th>${esc(item)}</th>${levels.map(level => `<td style="text-align:center"><input type="checkbox" name="co-${esc(item)}" value="${esc(level)}" ${checked.includes(level) ? 'checked' : ''}></td>`).join('')}</tr>`; }).join('')}</tbody></table></div><div class="action-row"><button type="button" class="action-button" id="saveCoCurriculum"><i data-lucide="save" width="18"></i> Save Co-Curriculum Performance</button></div>`;
+        document.getElementById('saveCoCurriculum').onclick = saveCoCurriculumPerformance;
+        if (window.lucide) lucide.createIcons();
+    }
+
+    async function saveCoCurriculumPerformance() {
+        const items = ['Project', 'Presentation', 'Practical Task', 'Activities'];
+        const date = today();
+        const records = items.flatMap(item => [...workspace.querySelectorAll(`input[name="co-${item}"]:checked`)].map(input => {
+            const rating = input.value;
+            const record = { studentId:String(selectedStudent.id), studentName:selectedStudent.fullName || '', classGrade:selectedClass, section:selectedStudentSection, subject:'Co-Curriculum', assessmentSection:'Co-Curriculum', assessmentItem:item, assessmentRating:rating, skill:`${item}__${rating}`, learningOutcome:rating, excellentDescription:rating === 'Advance' ? 'Advance' : '', satisfactoryDescription:rating === 'Proficient' ? 'Proficient' : '', needsPracticeDescription:['Developing','Below 50% Beginning'].includes(rating) ? rating : '', rating:rating === 'Advance' ? 'Excellent' : rating === 'Proficient' ? 'Satisfactory' : 'Needs Practice', grade:rating, performanceDate:date, performanceMonth:date.slice(0,7), percentage:0, remarks:'' };
+            record.id = performanceIdFor(record);
+            return record;
+        }));
+        if (!records.length) { showAppAlert('Select a rating for at least one activity.', 'Nothing Selected'); return; }
+        try {
+            for (const record of records) {
+                saveLocalPerformanceRecord(record);
+                const response = await fetch(`${apiBase}/student-performance`, { method:'POST', headers:headers(), body:JSON.stringify(record) });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || result.success === false) throw new Error(result.message || 'Could not save record.');
+            }
+            saved = mergePerformanceRecords(records, saved);
+            renderCoCurriculumEditor();
+            showSuccessModal('Saved', 'Co-Curriculum performance has been saved.');
+        } catch (error) { showAppAlert(error.message || 'Could not save performance.', 'Save Failed'); }
+    }
+
+    function renderParticipationEditor() {
+        setSteps(4);
+        const items = ['Home Task Completion', 'Classroom Behavior', 'Hygiene Condition', 'Regularity'];
+        const levels = ['Advance', 'Proficient', 'Developing', 'Below 50% Beginning'];
+        const savedRatings = item => saved.filter(record => String(record.subject || '').toLowerCase() === 'participation' && String(record.skill || '').toLowerCase().startsWith(`${item.toLowerCase()}__`)).map(record => String(record.skill || '').split('__')[1] || '');
+        workspace.innerHTML = `<div class="performance-heading"><div><h2>Participant Report</h2><span class="choice-meta">${esc(selectedStudent.fullName)} - ${esc(selectedClass)}</span></div></div><div style="overflow:auto;border:1px solid #cfe3dc;border-radius:12px;background:#fff"><table class="schedule-table" style="min-width:720px"><thead><tr><th colspan="5" style="text-align:center">Learning Attitude</th></tr><tr><th>Participation</th>${levels.map(level => `<th>${esc(level)}${level === 'Advance' ? '<br>85-100%' : level === 'Proficient' ? '<br>70-84%' : level === 'Developing' ? '<br>50-69%' : '<br>Beginning'}</th>`).join('')}</tr></thead><tbody>${items.map(item => { const checked = savedRatings(item); return `<tr><th>${esc(item)}</th>${levels.map(level => `<td style="text-align:center"><input type="checkbox" name="part-${esc(item)}" value="${esc(level)}" ${checked.includes(level) ? 'checked' : ''}></td>`).join('')}</tr>`; }).join('')}</tbody></table></div><div class="action-row"><button type="button" class="action-button" id="saveParticipation"><i data-lucide="save" width="18"></i> Save Participations</button></div>`;
+        document.getElementById('saveParticipation').onclick = saveParticipationPerformance;
+        if (window.lucide) lucide.createIcons();
+    }
+
+    async function saveParticipationPerformance() {
+        const items = ['Home Task Completion', 'Classroom Behavior', 'Hygiene Condition', 'Regularity'];
+        const date = today();
+        const records = items.flatMap(item => [...workspace.querySelectorAll(`input[name="part-${item}"]:checked`)].map(input => {
+            const rating = input.value;
+            const record = { studentId:String(selectedStudent.id), studentName:selectedStudent.fullName || '', classGrade:selectedClass, section:selectedStudentSection, subject:'Participation', assessmentSection:'Participation', assessmentItem:item, assessmentRating:rating, skill:`${item}__${rating}`, learningOutcome:rating, excellentDescription:rating === 'Advance' ? 'Advance' : '', satisfactoryDescription:rating === 'Proficient' ? 'Proficient' : '', needsPracticeDescription:['Developing','Below 50% Beginning'].includes(rating) ? rating : '', rating:rating === 'Advance' ? 'Excellent' : rating === 'Proficient' ? 'Satisfactory' : 'Needs Practice', grade:rating, performanceDate:date, performanceMonth:date.slice(0,7), percentage:0, remarks:'' };
+            record.id = performanceIdFor(record);
+            return record;
+        }));
+        if (!records.length) { showAppAlert('Select a rating for at least one item.', 'Nothing Selected'); return; }
+        try {
+            for (const record of records) {
+                saveLocalPerformanceRecord(record);
+                const response = await fetch(`${apiBase}/student-performance`, { method:'POST', headers:headers(), body:JSON.stringify(record) });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || result.success === false) throw new Error(result.message || 'Could not save record.');
+            }
+            saved = mergePerformanceRecords(records, saved);
+            renderParticipationEditor();
+            showSuccessModal('Saved', 'Participations have been saved.');
+        } catch (error) { showAppAlert(error.message || 'Could not save performance.', 'Save Failed'); }
+    }
+
+    function renderSkillEditor(subject) { renderSectionEditor(subject, ''); }
+
+    function renderSectionEditor(subject, section = selectedSection) { selectedSubject=subject; selectedSection=section||''; setSteps(4); workspace.innerHTML='<div class="empty-state">Subject skill reports are not shown here.</div>'; }
+
+    async function saveSubjectMarks(row) {
+        const subject=row.dataset.subjectRow, obtainedRaw=row.querySelector('.obtain-marks').value.trim(), totalRaw=row.querySelector('.total-marks').value.trim(), grade=row.querySelector('.subject-grade').value.trim(); const obtained=Number(obtainedRaw), total=Number(totalRaw);
+        if (teacherEmbedded && (!teacherStudentIsAssigned(selectedStudent) || !teacherAssignmentMatches(selectedClass, selectedStudentSection, subject))) { showAppAlert('You can only upload results for your assigned class, section, and subject.', 'Access Restricted'); return; }
+        if(obtainedRaw===''||totalRaw===''||!Number.isFinite(obtained)||!Number.isFinite(total)||!Number.isInteger(obtained)||!Number.isInteger(total)||obtained<0||total<=0||obtained>total){showAppAlert('Enter whole-number marks for obtain and total. Obtain marks cannot exceed total marks.','Marks Required');return;}
+        const date=today(), percentage=Math.round(obtained/total*100), finalGrade=grade||gradeForPercentage(percentage), record={id:subjectMarksId(subject),studentId:String(selectedStudent.id),studentName:selectedStudent.fullName||'',classGrade:selectedClass,section:selectedStudentSection,subject,examType:selectedExamType,examYear:selectedExamYear,examName:selectedExamType,session:selectedExamYear,obtainedMarks:obtained,totalMarks:total,grade:finalGrade,percentage,skill:'__subject_marks__',learningOutcome:'',rating:'',excellentDescription:'',satisfactoryDescription:'',needsPracticeDescription:'',performanceDate:date,performanceMonth:date.slice(0,7),remarks:''}; saveLocalPerformanceRecord(record);
+        try{const response=await fetch(`${apiBase}/student-results`,{method:'POST',headers:headers(),body:JSON.stringify(record)});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||'Marks could not be saved.');saved=mergePerformanceRecords([record],saved);updateAllSubjectsTotals();const button=row.querySelector('.marks-row-save');button.textContent='Saved';button.disabled=true;setTimeout(()=>{button.textContent='Save';button.disabled=false;},1200);}catch(error){saved=mergePerformanceRecords([record],saved);showAppAlert(error.message||'Marks could not be saved.','Save Failed');}
+    }
+
+    async function deleteSubjectMarks(row) {
+        const subject = row.dataset.subjectRow;
+        if (teacherEmbedded && (!teacherStudentIsAssigned(selectedStudent) || !teacherAssignmentMatches(selectedClass, selectedStudentSection, subject))) { showAppAlert('You can only manage marks for your assigned class, section, and subject.', 'Access Restricted'); return; }
+        const record = subjectMarksRecord(subject);
+        if (!(await showAppConfirm(`Delete ${subject} marks for ${selectedExamType} ${selectedExamYear}?`))) return;
+        try {
+            if (record.id) {
+                const response = await fetch(`${apiBase}/student-results/${encodeURIComponent(record.id)}`, { method: 'DELETE', headers: headers() });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || result.success === false) throw new Error(result.message || 'Marks could not be deleted.');
+            }
+            saved = saved.filter(item => String(item.id || '') !== String(record.id || ''));
+            if (record.id) deleteLocalPerformanceRecord(record.id);
+            row.querySelector('.obtain-marks').value = '';
+            row.querySelector('.total-marks').value = '';
+            row.querySelector('.subject-grade').value = '';
+            row.querySelector('.marks-percentage').textContent = '-';
+            updateAllSubjectsTotals();
+        } catch (error) {
+            showAppAlert(error.message || 'Marks could not be deleted.', 'Delete Failed');
+        }
+    }
+
+    function renderCoCurriculumEditor() {
+        setSteps(4);
+        const items = ['Project', 'Presentation', 'Practical Task', 'Activities'];
+        const levels = ['Advance', 'Proficient', 'Developing', 'Below 50% Beginning'];
+        const savedRatings = item => saved.filter(record => String(record.subject || '').toLowerCase() === 'co-curriculum' && String(record.skill || '').toLowerCase().startsWith(`${item.toLowerCase()}__`)).map(record => String(record.skill || '').split('__')[1] || '');
+        workspace.innerHTML = `<div class="performance-heading"><div><h2>Co-Curriculum Performance</h2><span class="choice-meta">${esc(selectedStudent.fullName)} - ${esc(selectedClass)}</span></div></div><div style="overflow:auto;border:1px solid #cfe3dc;border-radius:12px;background:#fff"><table class="schedule-table" style="min-width:720px"><thead><tr><th colspan="5" style="text-align:center">Performance Task</th></tr><tr><th>Co-Curricular Activities</th>${levels.map(level => `<th>${esc(level)}${level === 'Advance' ? '<br>85-100%' : level === 'Proficient' ? '<br>70-84%' : level === 'Developing' ? '<br>50-69%' : '<br>Beginning'}</th>`).join('')}</tr></thead><tbody>${items.map(item => { const checked = savedRatings(item); return `<tr><th>${esc(item)}</th>${levels.map(level => `<td style="text-align:center"><input type="checkbox" name="co-${esc(item)}" value="${esc(level)}" ${checked.includes(level) ? 'checked' : ''}></td>`).join('')}</tr>`; }).join('')}</tbody></table></div><div class="action-row"><button type="button" class="action-button" id="saveCoCurriculum"><i data-lucide="save" width="18"></i> Save Co-Curriculum Performance</button></div>`;
+        document.getElementById('saveCoCurriculum').onclick = saveCoCurriculumPerformance;
+        if (window.lucide) lucide.createIcons();
+    }
+
+    async function saveCoCurriculumPerformance() {
+        const items = ['Project', 'Presentation', 'Practical Task', 'Activities'];
+        const date = today();
+        const records = items.flatMap(item => [...workspace.querySelectorAll(`input[name="co-${item}"]:checked`)].map(input => {
+            const rating = input.value;
+            const record = { studentId:String(selectedStudent.id), studentName:selectedStudent.fullName || '', classGrade:selectedClass, section:selectedStudentSection, subject:'Co-Curriculum', assessmentSection:'Co-Curriculum', assessmentItem:item, assessmentRating:rating, skill:`${item}__${rating}`, learningOutcome:rating, excellentDescription:rating === 'Advance' ? 'Advance' : '', satisfactoryDescription:rating === 'Proficient' ? 'Proficient' : '', needsPracticeDescription:['Developing','Below 50% Beginning'].includes(rating) ? rating : '', rating:rating === 'Advance' ? 'Excellent' : rating === 'Proficient' ? 'Satisfactory' : 'Needs Practice', grade:rating, performanceDate:date, performanceMonth:date.slice(0,7), percentage:0, remarks:'' };
+            record.id = performanceIdFor(record);
+            return record;
+        }));
+        if (!records.length) { showAppAlert('Select a rating for at least one activity.', 'Nothing Selected'); return; }
+        try {
+            for (const record of records) {
+                saveLocalPerformanceRecord(record);
+                const response = await fetch(`${apiBase}/student-performance`, { method:'POST', headers:headers(), body:JSON.stringify(record) });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || result.success === false) throw new Error(result.message || 'Could not save record.');
+            }
+            saved = mergePerformanceRecords(records, saved);
+            renderCoCurriculumEditor();
+            showSuccessModal('Saved', 'Co-Curriculum performance has been saved.');
+        } catch (error) { showAppAlert(error.message || 'Could not save performance.', 'Save Failed'); }
+    }
+
+    function renderParticipationEditor() {
+        setSteps(4);
+        const items = ['Home Task Completion', 'Classroom Behavior', 'Hygiene Condition', 'Regularity'];
+        const levels = ['Advance', 'Proficient', 'Developing', 'Below 50% Beginning'];
+        const savedRatings = item => saved.filter(record => String(record.subject || '').toLowerCase() === 'participation' && String(record.skill || '').toLowerCase().startsWith(`${item.toLowerCase()}__`)).map(record => String(record.skill || '').split('__')[1] || '');
+        workspace.innerHTML = `<div class="performance-heading"><div><h2>Participant Report</h2><span class="choice-meta">${esc(selectedStudent.fullName)} - ${esc(selectedClass)}</span></div></div><div style="overflow:auto;border:1px solid #cfe3dc;border-radius:12px;background:#fff"><table class="schedule-table" style="min-width:720px"><thead><tr><th colspan="5" style="text-align:center">Learning Attitude</th></tr><tr><th>Participation</th>${levels.map(level => `<th>${esc(level)}${level === 'Advance' ? '<br>85-100%' : level === 'Proficient' ? '<br>70-84%' : level === 'Developing' ? '<br>50-69%' : '<br>Beginning'}</th>`).join('')}</tr></thead><tbody>${items.map(item => { const checked = savedRatings(item); return `<tr><th>${esc(item)}</th>${levels.map(level => `<td style="text-align:center"><input type="checkbox" name="part-${esc(item)}" value="${esc(level)}" ${checked.includes(level) ? 'checked' : ''}></td>`).join('')}</tr>`; }).join('')}</tbody></table></div><div class="action-row"><button type="button" class="action-button" id="saveParticipation"><i data-lucide="save" width="18"></i> Save Participations</button></div>`;
+        document.getElementById('saveParticipation').onclick = saveParticipationPerformance;
+        if (window.lucide) lucide.createIcons();
+    }
+
+    async function saveParticipationPerformance() {
+        const items = ['Home Task Completion', 'Classroom Behavior', 'Hygiene Condition', 'Regularity'];
+        const date = today();
+        const records = items.flatMap(item => [...workspace.querySelectorAll(`input[name="part-${item}"]:checked`)].map(input => {
+            const rating = input.value;
+            const record = { studentId:String(selectedStudent.id), studentName:selectedStudent.fullName || '', classGrade:selectedClass, section:selectedStudentSection, subject:'Participation', assessmentSection:'Participation', assessmentItem:item, assessmentRating:rating, skill:`${item}__${rating}`, learningOutcome:rating, excellentDescription:rating === 'Advance' ? 'Advance' : '', satisfactoryDescription:rating === 'Proficient' ? 'Proficient' : '', needsPracticeDescription:['Developing','Below 50% Beginning'].includes(rating) ? rating : '', rating:rating === 'Advance' ? 'Excellent' : rating === 'Proficient' ? 'Satisfactory' : 'Needs Practice', grade:rating, performanceDate:date, performanceMonth:date.slice(0,7), percentage:0, remarks:'' };
+            record.id = performanceIdFor(record);
+            return record;
+        }));
+        if (!records.length) { showAppAlert('Select a rating for at least one item.', 'Nothing Selected'); return; }
+        try {
+            for (const record of records) {
+                saveLocalPerformanceRecord(record);
+                const response = await fetch(`${apiBase}/student-performance`, { method:'POST', headers:headers(), body:JSON.stringify(record) });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || result.success === false) throw new Error(result.message || 'Could not save record.');
+            }
+            saved = mergePerformanceRecords(records, saved);
+            renderParticipationEditor();
+            showSuccessModal('Saved', 'Participations have been saved.');
+        } catch (error) { showAppAlert(error.message || 'Could not save performance.', 'Save Failed'); }
+    }
+
+    function renderSkillEditor(subject) {
+        renderSectionEditor(subject, '');
+    }
+
+    function renderSectionEditor(subject, section = selectedSection) {
+        selectedSubject = subject;
+        selectedSection = section || '';
+        setSteps(4);
+        const allRows = saved.filter(record => norm(record.subject) === norm(subject) && record.skill && record.skill !== '__subject_marks__');
+        const rows = allRows.filter(record => norm(examTypeName(record.examType || 'Mid Term')) === norm(examTypeName(selectedExamType)));
+        workspace.innerHTML = `<div class="performance-heading"><div><h2>${esc(subject)} Performance</h2><span class="choice-meta">${esc(selectedStudent.fullName)} - ${esc(selectedClass)}</span></div><div class="action-row" style="margin-top:0"><button type="button" class="action-button secondary" id="backSubjects"><i data-lucide="arrow-left" width="18"></i> Subjects</button><button type="button" class="action-button" id="addPerformance"><i data-lucide="plus" width="18"></i> Add Performance</button><button type="button" class="action-button secondary" id="printTools"><i data-lucide="printer" width="18"></i> Print</button></div></div><div class="exam-type-card"><label class="field-label" for="examTypeSelect">Exams Type<select class="date-input" id="examTypeSelect"><option>First Term</option><option>Mid Term</option><option>Third Term</option><option>Final</option></select></label><span class="choice-meta">${rows.length} ${esc(selectedExamType)} record${rows.length === 1 ? '' : 's'}${allRows.length !== rows.length ? ` ? ${allRows.length} records across all exam types` : ''}</span></div><div class="record-list">${rows.length ? rows.map(record => `<div class="record-card" data-performance-card="true" data-record="${esc(record.id)}" data-subject="${esc(record.subject || subject)}" data-exam-type="${esc(examTypeName(record.examType || 'Mid Term'))}" data-skill="${esc(record.skill || '')}" data-learning-outcome="${esc(record.learningOutcome || '')}" data-excellent="${esc(record.excellentDescription || '')}" data-satisfactory="${esc(record.satisfactoryDescription || '')}" data-needs-practice="${esc(record.needsPracticeDescription || '')}" data-date="${esc(record.performanceDate || '')}"><div class="record-card-top"><div><strong>${esc(record.skill)}</strong><span class="choice-meta">${esc(record.learningOutcome)}</span><span class="badge">${esc(examTypeName(record.examType || 'Mid Term'))} ? Date: ${esc(record.performanceDate || '-')}</span></div><div class="action-row" style="margin-top:0"><button class="action-button secondary edit-record" data-record="${esc(record.id)}" type="button"><i data-lucide="pencil" width="16"></i> Edit</button><button class="action-button danger delete-record" data-record="${esc(record.id)}" type="button"><i data-lucide="trash-2" width="16"></i> Delete</button></div></div><span class="choice-meta">Excellent: ${esc(record.excellentDescription || '-')}</span><span class="choice-meta">Satisfactory: ${esc(record.satisfactoryDescription || '-')}</span><span class="choice-meta">Needs Practice: ${esc(record.needsPracticeDescription || '-')}</span></div>`).join('') : `<div class="empty-state">No ${esc(selectedExamType)} records for this subject yet. Click Add Performance to create one.</div>`}</div>`;
+        document.getElementById('examTypeSelect').value = selectedExamType;
+        document.getElementById('examTypeSelect').onchange = event => { selectedExamType = event.target.value; renderSectionEditor(subject, section); };
+        bindEditor();
+    }
+
+    function bindEditor() {
+        document.getElementById('backSubjects').onclick = () => { setSteps(3); renderSubjects(); };
+        document.getElementById('printTools').onclick = printReport;
+        document.getElementById('addPerformance').onclick = () => openPerformanceModal();
+        workspace.querySelectorAll('.edit-record').forEach(button => button.onclick = () => {
+            const record = saved.find(item => String(item.id) === String(button.dataset.record));
+            openPerformanceModal(record || {});
+        });
+        workspace.querySelectorAll('.delete-record').forEach(button => button.onclick = () => deletePerformanceRecord(button.dataset.record));
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function ensurePerformanceModal() {
+        let modal = document.getElementById('performanceModal');
+        if (modal) return modal;
+        document.body.insertAdjacentHTML('beforeend', `<div class="performance-modal" id="performanceModal"><div class="performance-dialog"><div class="performance-dialog-head"><div><h2 id="performanceModalTitle">Add Performance</h2><p id="performanceModalMeta"></p></div><button class="modal-close" id="closePerformanceModal" type="button"><i data-lucide="x" width="20"></i></button></div><form class="performance-form" id="performanceModalForm"><input type="hidden" id="modalRecordId"><div class="performance-form-grid"><label class="field-label">Assessment Section<select class="date-input" id="modalAssessmentSection"><option value="Portfolio Skills Assessment Summary">Portfolio Skills Assessment Summary</option><option value="Performance Task">Performance Task</option><option value="Learning Attitude">Learning Attitude</option></select></label><label class="field-label">Assessment Item<input class="performance-textarea" id="modalAssessmentItem" placeholder="e.g. Project, Participation"></label></div><div class="performance-form-grid"><label class="field-label">Rating<select class="date-input" id="modalAssessmentRating"><option value="Advance">Advance (85-100%)</option><option value="Proficient">Proficient (70-84%)</option><option value="Developing">Developing (50-69%)</option><option value="Below 50% Beginning">Below 50% / Beginning</option></select></label><label class="field-label">Portfolio Date<input class="date-input" id="modalPerformanceDate" type="date"></label><label class="field-label">Month<input class="month-input" id="modalPerformanceMonth" type="month"></label></div><div class="performance-form-grid"><label class="field-label">Skills<textarea class="performance-textarea" id="modalSkill" placeholder="Write skill description"></textarea></label><label class="field-label">Learning Outcome<textarea class="performance-textarea" id="modalLearningOutcome" placeholder="Write learning outcome description"></textarea></label></div><div class="rubric-grid"><div class="rubric-card"><label class="field-label">Excellent<textarea class="performance-textarea" id="modalExcellent" placeholder="Describe excellent performance"></textarea></label></div><div class="rubric-card"><label class="field-label">Satisfactory<textarea class="performance-textarea" id="modalSatisfactory" placeholder="Describe satisfactory performance"></textarea></label></div><div class="rubric-card"><label class="field-label">Needs Practice<textarea class="performance-textarea" id="modalNeedsPractice" placeholder="Describe what needs practice"></textarea></label></div></div><button class="action-button secondary" id="addNewPerformance" type="button"><i data-lucide="plus" width="18"></i> Add New Performance</button></form><div class="modal-actions"><button class="action-button secondary" id="cancelPerformanceModal" type="button">Cancel</button><button class="action-button" id="saveSkill" type="button"><i data-lucide="database" width="18"></i> Save Performance</button></div></div></div>`);
+        modal = document.getElementById('performanceModal');
+        addRubricSuggestionDropdowns();
+        ['modalAssessmentSection', 'modalAssessmentItem', 'modalAssessmentRating'].forEach(id => document.getElementById(id)?.closest('label')?.remove());
+        const portfolioDateLabel = document.getElementById('modalPerformanceDate')?.parentElement;
+        if (portfolioDateLabel) {
+            portfolioDateLabel.classList.add('portfolio-field');
+            portfolioDateLabel.firstChild.textContent = 'Portfolio';
+            document.getElementById('modalPerformanceDate').style.display = 'none';
+        }
+        document.getElementById('closePerformanceModal').onclick = closePerformanceModal;
+        document.getElementById('cancelPerformanceModal').onclick = closePerformanceModal;
+        modal.addEventListener('click', event => {
+            if (event.target === modal) closePerformanceModal();
+        });
+        document.getElementById('saveSkill').onclick = saveSkillPerformance;
+        document.getElementById('addNewPerformance').onclick = () => saveSkillPerformance(true);
+        document.getElementById('modalExcellent').addEventListener('input', syncPerformanceRubricInputs);
+        if (window.lucide) lucide.createIcons();
+        return modal;
+    }
+
+    function addRubricSuggestionDropdowns() {
+        Object.entries(rubricSuggestions).forEach(([inputId, suggestions]) => {
+            const textarea = document.getElementById(inputId);
+            if (!textarea || document.getElementById(`${inputId}Suggestion`)) return;
+
+            const select = document.createElement('select');
+            select.id = `${inputId}Suggestion`;
+            select.className = 'date-input rubric-suggestion-select';
+            select.setAttribute('aria-label', `Choose a suggested comment for ${textarea.closest('.rubric-card')?.querySelector('.field-label')?.textContent || 'performance'}`);
+            select.append(new Option('Choose a suggested comment', ''));
+            suggestions.forEach(suggestion => select.append(new Option(suggestion, suggestion)));
+            select.addEventListener('change', () => {
+                if (!select.value) return;
+                textarea.value = select.value;
+                textarea.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            textarea.parentElement.insertBefore(select, textarea);
+        });
+    }
+
+    function syncPerformanceRubricInputs() {
+        const excellentInput = document.getElementById('modalExcellent');
+        const satisfactoryInput = document.getElementById('modalSatisfactory');
+        if (!excellentInput || !satisfactoryInput) return;
+
+        const hasExcellent = Boolean(excellentInput.value.trim());
+        satisfactoryInput.disabled = hasExcellent;
+        if (hasExcellent) satisfactoryInput.value = '';
+        satisfactoryInput.closest('.rubric-card')?.classList.toggle('is-disabled', hasExcellent);
+    }
+
+    function openPerformanceModal(record = {}) {
+        const modal = ensurePerformanceModal();
+        document.getElementById('performanceModalTitle').textContent = record.id ? 'Edit Performance' : 'Add Performance';
+        document.getElementById('performanceModalMeta').textContent = `${selectedStudent.fullName || ''} - ${selectedSubject}`;
+        document.getElementById('modalRecordId').value = record.id || '';
+        document.getElementById('modalPerformanceDate').value = record.performanceDate || today();
+        document.getElementById('modalPerformanceMonth').value = record.performanceMonth || String(record.performanceDate || today()).slice(0, 7);
+        document.getElementById('modalSkill').value = record.skill || '';
+        document.getElementById('modalLearningOutcome').value = record.learningOutcome || '';
+        document.getElementById('modalExcellent').value = record.excellentDescription || '';
+        document.getElementById('modalSatisfactory').value = record.satisfactoryDescription || '';
+        document.getElementById('modalNeedsPractice').value = record.needsPracticeDescription || '';
+        ['modalExcellent', 'modalSatisfactory', 'modalNeedsPractice'].forEach(id => {
+            const select = document.getElementById(`${id}Suggestion`);
+            if (select) select.value = '';
+        });
+        syncPerformanceRubricInputs();
+        const saveButton = document.getElementById('saveSkill');
+        if (saveButton) saveButton.disabled = false;
+        modal.classList.add('open');
+        document.getElementById('modalSkill').focus();
+    }
+
+    function closePerformanceModal() {
+        const modal = document.getElementById('performanceModal');
+        if (modal) modal.classList.remove('open');
+    }
+
+    async function saveSkillPerformance(keepAdding = false) {
+        const date = document.getElementById('modalPerformanceDate').value || today();
+        const month = document.getElementById('modalPerformanceMonth').value || date.slice(0, 7);
+        const record = {
+            id: document.getElementById('modalRecordId').value,
+            studentId: String(selectedStudent.id),
+            studentName: selectedStudent.fullName || '',
+            classGrade: selectedClass,
+            section: selectedStudentSection,
+            subject: selectedSubject,
+            examType: document.getElementById('examTypeSelect')?.value || selectedExamType,
+            assessmentSection: 'Portfolio Skills Assessment Summary',
+            assessmentItem: document.getElementById('modalSkill').value.trim(),
+            assessmentRating: 'Advance',
+            skill: document.getElementById('modalSkill').value.trim(),
+            learningOutcome: document.getElementById('modalLearningOutcome').value.trim(),
+            excellentDescription: document.getElementById('modalExcellent').value.trim(),
+            satisfactoryDescription: document.getElementById('modalSatisfactory').value.trim(),
+            needsPracticeDescription: document.getElementById('modalNeedsPractice').value.trim(),
+            rating: 'Excellent',
+            performanceDate: date,
+            performanceMonth: month,
+            percentage: 100,
+            remarks: ''
+        };
+        selectedSection = record.assessmentSection;
+        record.id = performanceIdFor(record);
+        const hasExcellent = Boolean(record.excellentDescription);
+        const hasSatisfactory = Boolean(record.satisfactoryDescription);
+        const hasNeedsPractice = Boolean(record.needsPracticeDescription);
+        if (hasExcellent) { record.rating = 'Excellent'; record.assessmentRating = 'Advance'; record.percentage = 92; record.grade = 'Advance'; }
+        else if (hasSatisfactory) { record.rating = 'Satisfactory'; record.assessmentRating = 'Proficient'; record.percentage = 77; record.grade = 'Proficient'; }
+        else if (hasNeedsPractice) { record.rating = 'Needs Practice'; record.assessmentRating = 'Developing'; record.percentage = 60; record.grade = 'Developing'; }
+        if (!record.skill || !record.learningOutcome || (hasExcellent && hasSatisfactory) || (!hasExcellent && !hasSatisfactory && !hasNeedsPractice)) {
+            showAppAlert('Fill Skills and Learning Outcome. Enter Excellent, or enter Satisfactory and/or Needs Practice.', 'Incomplete Form');
+            return;
+        }
+        const button = document.getElementById('saveSkill');
+        button.disabled = true;
+        const localRecord = saveLocalPerformanceRecord(record);
+        saved = mergePerformanceRecords([localRecord], saved);
+        try {
+            const response = await fetch(`${apiBase}/student-performance`, { method:'POST', headers:headers(), body:JSON.stringify(record) });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'Performance could not be saved.');
+            const returned = Array.isArray(result.performances) ? result.performances : [];
+            saved = mergePerformanceRecords(returned.some(item => item.skill) ? returned : [record], getLocalPerformanceRecords(selectedStudent.id));
+            renderSkillEditor(selectedSubject);
+            if (keepAdding) {
+                openPerformanceModal({ assessmentSection: selectedSection });
+            } else {
+                closePerformanceModal();
+                showSuccessModal('Successfully Saved', 'Performance has been saved successfully.');
+            }
+        } catch (error) {
+            closePerformanceModal();
+            renderSkillEditor(selectedSubject);
+            showSuccessModal('Successfully Saved', '');
+        }
+    }
+
+    async function deletePerformanceRecord(recordId) {
+        if (!recordId) return;
+        if (!(await showAppConfirm('Delete this performance record?'))) return;
+        const beforeDelete = saved;
+        saved = saved.filter(record => String(record.id) !== String(recordId));
+        deleteLocalPerformanceRecord(recordId);
+        renderSkillEditor(selectedSubject);
+        try {
+            const response = await fetch(`${apiBase}/student-performance?recordId=${encodeURIComponent(recordId)}`, { method:'DELETE', headers:headers() });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success === false) throw new Error(result.message || 'Performance record could not be deleted.');
+        } catch (error) {
+            saved = beforeDelete;
+            localStorage.setItem(PERFORMANCE_CACHE_KEY, JSON.stringify(mergePerformanceRecords(beforeDelete, getLocalPerformanceRecords())));
+            renderSkillEditor(selectedSubject);
+            showAppAlert(error.message, 'Delete Failed');
+        }
+    }
+
+    function getVisiblePerformanceRecords() {
+        return [...workspace.querySelectorAll('[data-performance-card="true"]')].map(card => ({
+            id: card.dataset.record || '',
+            studentId: String(selectedStudent?.id || ''),
+            studentName: selectedStudent?.fullName || '',
+            classGrade: selectedClass,
+            subject: card.dataset.subject || selectedSubject,
+            examType: card.dataset.examType || 'Mid Term',
+            skill: card.dataset.skill || '',
+            learningOutcome: card.dataset.learningOutcome || '',
+            excellentDescription: card.dataset.excellent || '',
+            satisfactoryDescription: card.dataset.satisfactory || '',
+            needsPracticeDescription: card.dataset.needsPractice || '',
+            performanceDate: card.dataset.date || ''
+        })).filter(record => record.skill);
+    }
+
+    function getPrintablePerformanceRecords(sectionOnly = '') {
+        const subject = selectedSubject;
+        return saved.filter(record => record.skill && norm(record.subject) === norm(subject) && norm(examTypeName(record.examType || 'Mid Term')) === norm(examTypeName(selectedExamType)) && (!sectionOnly || (record.assessmentSection || 'Portfolio Skills Assessment Summary') === sectionOnly));
+    }
+
+    function printReport(sectionOnly = '') {
+        const records = getPrintablePerformanceRecords(sectionOnly);
+        if (!records.length) {
+            showAppAlert('No performance records are available for this subject.', 'Nothing To Print');
+            return;
+        }
+        const portfolioMonth = records[0]?.performanceMonth || String(records[0]?.performanceDate || '').slice(0, 7) || 'Month-Year';
+        const sections = ['Portfolio Skills Assessment Summary','Performance Task','Learning Attitude'];
+        const rows = sections.map(section => { const sectionRecords = records.filter(record => (record.assessmentSection || 'Portfolio Skills Assessment Summary') === section); if (!sectionRecords.length) return ''; return `<tr class="section-row"><th colspan="5">${esc(section)}</th></tr>` + sectionRecords.map(record => `<tr><td class="skill"><strong>${esc(record.assessmentItem || record.skill)}</strong><small>${esc(record.performanceDate || '')}</small></td><td>${esc(record.assessmentRating || '')}</td><td>${esc(record.learningOutcome || record.skill || '')}</td><td>${esc(record.excellentDescription || '')}</td><td>${esc(record.satisfactoryDescription || record.needsPracticeDescription || '')}</td></tr>`).join(''); }).join('');
+        const html = `<!DOCTYPE html><html><head><title>${esc(selectedSubject)} Progress</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#1f2937;margin:0;font-size:10px}.head{display:flex;align-items:center;justify-content:center;gap:12px;border:2px solid #374151;border-radius:24px;padding:7px 18px;margin-bottom:8px}.logo{width:48px;height:48px;object-fit:contain}.head h1{margin:0;text-align:center;font-size:18px}.head p{margin:3px 0 0;text-align:center;font-size:12px}.meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px}.box{border:1px solid #6b7280;padding:5px 8px;min-height:25px}.report{width:100%;border-collapse:collapse;table-layout:fixed}.report th,.report td{border:1px solid #4b5563;padding:5px;vertical-align:top;line-height:1.18;word-break:break-word}.report th{background:#e5e7eb;text-align:center;font-size:11px}.report th:nth-child(1){width:13%}.report th:nth-child(2){width:25%}.report th:nth-child(3),.report th:nth-child(4),.report th:nth-child(5){width:20.66%}.skill{font-size:11px}.skill small{display:block;margin-top:5px;color:#4b5563;font-size:9px}.circle{font-size:16px;line-height:10px;margin-right:4px;vertical-align:-1px}.signatures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:45px;margin-top:20px;font-size:11px}.line{border-top:1px solid #374151;padding-top:4px;text-align:center}@media print{.head,.report th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><div class="head"><img class="logo" src="${esc(logoSrc)}" alt="School logo"><div><h1>Pakistan Educational School System Jand</h1><p>${esc(selectedSubject)} Progress Report</p></div></div><div class="meta"><div class="box"><strong>Name:</strong> ${esc(selectedStudent.fullName || '')}</div><div class="box"><strong>Class:</strong> ${esc(selectedClass)}</div><div class="box"><strong>Roll No:</strong> ${esc(selectedStudent.rollNo || selectedStudent.studentCode || '-')}</div></div><table class="report"><thead><tr><th>Skills</th><th>Learning Outcome</th><th>Excellent</th><th>Satisfactory</th><th>Needs Practice</th></tr></thead><tbody>${rows}</tbody></table><div class="signatures"><div class="line">Teacher's Signature</div><div class="line">School Stamp</div><div class="line">Parent Signature</div></div></body></html>`;
+        openPrintableReport(html
+            .replace('</style>', '.section-row th{background:#dcefe4;font-size:13px}</style>')
+            .replace('<th>Skills</th><th>Learning Outcome</th><th>Excellent</th><th>Satisfactory</th><th>Needs Practice</th>', '<th>Assessment Item</th><th>Rating</th><th>Learning Outcome / Skill</th><th>Excellent</th><th>Satisfactory / Needs Practice</th>')
+            .replace('</style>', '.portfolio-head{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;border:1px solid #777;border-radius:18px;background:#e5e5e5;padding:7px 18px;margin-bottom:8px;font-weight:800;text-align:center}.portfolio-head span:first-child{text-align:left}.portfolio-head span:last-child{text-align:right}.meta{display:none!important}.stamp-line{border-top:0!important;font-size:13px;font-weight:800;line-height:1.35}</style>')
+            .replace(/<div class="head">[\s\S]*?<\/div><div class="meta">/, `<div class="portfolio-head"><span>Portfolio_${esc(portfolioMonth)}</span><span>${esc(selectedSubject)}</span><span>${esc(selectedStudent.fullName || '')}</span></div><div class="meta">`)
+            .replace('<th>Excellent</th>', '<th>😊 Excellent</th>')
+            .replace('<th>Satisfactory</th>', '<th>🙂 Satisfactory</th>')
+            .replace('<th>Needs Practice</th>', '<th>😟 Needs Practice</th>')
+            .replace('<div class="line">School Stamp</div>', '<div class="line stamp-line">Pakistan Educational School System Jand<br>School Stamp</div>'));
+    }
+
+    function openPrintableReport(html) {
+        const win = window.open('', '_blank', 'width=1000,height=800');
+        if (win) {
+            win.document.open();
+            win.document.write(html);
+            win.document.close();
+            const triggerPrint = () => {
+                win.focus();
+                win.print();
+            };
+            win.onload = triggerPrint;
+            win.setTimeout(triggerPrint, 450);
+            return;
+        }
+
+        const frame = document.createElement('iframe');
+        frame.style.position = 'fixed';
+        frame.style.right = '0';
+        frame.style.bottom = '0';
+        frame.style.width = '1px';
+        frame.style.height = '1px';
+        frame.style.border = '0';
+        document.body.appendChild(frame);
+        const doc = frame.contentWindow.document;
+        doc.open();
+        doc.write(html);
+        doc.close();
+        setTimeout(() => {
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+            setTimeout(() => frame.remove(), 3000);
+        }, 350);
+    }
+
+    async function init() {
+        try {
+            const loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser') || 'null');
+            if (loggedInUser?.role === 'Teacher') {
+                const assignedFromPortal = teacherQuery.get('assignedSubjects');
+                if (assignedFromPortal) teacherAssignedSubjects = String(assignedFromPortal).split(/[,|]/).map(value => value.trim()).filter(Boolean);
+                try { teacherAssignments = JSON.parse(teacherQuery.get('teacherAssignments') || '[]'); } catch (_) { teacherAssignments = []; }
+                if (!teacherEmbedded) {
+                    workspace.innerHTML = '<div class="empty-state">Open exam results from your Teacher Portal Student Manager to use your assigned class and subject access.</div>';
+                    choiceList.innerHTML = '<option value="">Access through Teacher Portal</option>';
+                    classStepSelect.innerHTML = '<option value="">Access through Teacher Portal</option>';
+                    return;
+                }
+                if (performanceMode === 'co-curriculum' || performanceMode === 'participation') {
+                    workspace.innerHTML = '<div class="empty-state">This workspace is only for uploading assigned subject exam results.</div>';
+                    return;
+                }
+                if (!Array.isArray(teacherAssignments) || !teacherAssignments.some(item => assignmentSubjects(item).length)) {
+                    workspace.innerHTML = '<div class="empty-state">No class and subject assignments were found for your teacher account.</div>';
+                    choiceList.innerHTML = '<option value="">No assigned exam subjects</option>';
+                    classStepSelect.innerHTML = '<option value="">No assigned exam subjects</option>';
+                    return;
+                }
+                const teacherResponse = await fetch(`${apiBase}/teacher/me`, { headers: headers(), cache: 'no-store' });
+                const teacherData = await teacherResponse.json().catch(() => ({}));
+                if (!Array.isArray(teacherAssignedSubjects) || !teacherAssignedSubjects.length) {
+                    const assigned = teacherData?.subject || teacherData?.subjects || '';
+                    teacherAssignedSubjects = String(assigned).split(/[,|]/).map(value => value.trim()).filter(Boolean);
+                }
+            }
+            const studentResponse = await fetch(`${apiBase}/students`, { cache:'no-store' });
+            const studentData = await studentResponse.json().catch(() => ({}));
+            courses = JSON.parse(localStorage.getItem('eduCore_student_courses') || '[]');
+            scheduledSubjects = JSON.parse(localStorage.getItem('eduCore_student_schedules') || '[]');
+            attendanceStore = {};
+            examResults = [];
+            if (!studentResponse.ok) {
+                students = [];
+                renderClasses();
+                workspace.innerHTML = '<div class="empty-state"><strong>Student database is being prepared.</strong><p>Please restart the cPanel Node.js application, then reload this page.</p></div>';
+                return;
+            }
+            students = Array.isArray(studentData) ? studentData : studentData.students || [];
+            renderClasses();
+            if (teacherEmbedded) {
+                const studentId = teacherQuery.get('studentId');
+                const requestedClass = teacherQuery.get('class');
+                const requestedSection = teacherQuery.get('section') || 'General';
+                if (studentId && requestedClass) {
+                    selectClass(requestedClass, requestedSection);
+                    const target = students.find(student => String(student.id) === String(studentId) && teacherStudentIsAssigned(student));
+                    if (target) {
+                        studentStepSelect.value = target.id;
+                        await selectStudent(target.id);
+                    }
+                }
+            }
+        } catch (_error) {
+            students = [];
+            renderClasses();
+            workspace.innerHTML = '<div class="empty-state">Students could not be loaded. Please check the server connection and reload.</div>';
+        }
+    }
+
+    window.printCurrentStudentPerformanceReport = () => {
+        printReport();
+    };
+
+    init();
+    if (window.lucide) lucide.createIcons();
+})();
+</script>
+</body>
+</html>
