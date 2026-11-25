@@ -496,6 +496,18 @@
             color: #ffffff;
         }
 
+        .student-manager-toolbar { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:14px; }
+        .student-manager-filter { min-width:200px; flex:1; }
+        .student-manager-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+        .student-manager-card { border:1px solid var(--portal-border); border-radius:14px; padding:14px; background:var(--portal-soft); }
+        .student-manager-card h4 { margin:0 0 5px; }
+        .student-manager-actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:12px; }
+        .student-manager-actions button { font-size:.78rem; padding:7px 9px; border-radius:8px; background:var(--portal-card); color:var(--portal-primary-dark); border:1px solid var(--portal-border); font-weight:800; cursor:pointer; }
+        .student-manager-workspace { display:none; margin:0 0 20px; border:1px solid var(--portal-border); border-radius:14px; overflow:hidden; background:var(--portal-card); }
+        .student-manager-workspace.active { display:block; }
+        .student-manager-workspace-bar { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--portal-border); }
+        .student-manager-workspace iframe { display:block; width:100%; height:720px; border:0; background:#fff; }
+
         .portal-grid {
             display: grid;
             grid-template-columns: 1.1fr 0.9fr;
@@ -1317,10 +1329,10 @@
                 <i data-lucide="school" width="16"></i>
                 Assigned Classes
             </button>
-            <a class="teacher-option-btn" href="/student_performance">
-                <i data-lucide="trending-up" width="16"></i>
-                Student Performance
-            </a>
+            <button class="teacher-option-btn" type="button" data-teacher-panel="studentManagerPanel">
+                <i data-lucide="users" width="16"></i>
+                Student Manager
+            </button>
             <button class="teacher-option-btn" type="button" data-teacher-panel="lecturesPanel">
                 <i data-lucide="presentation" width="16"></i>
                 Assigned Lectures
@@ -1406,6 +1418,21 @@
             <h3>Assigned Lectures</h3>
             <div class="notice-list" id="teacherAssignedLectures"></div>
         </section>
+
+        <section class="panel-card teacher-option-panel" id="studentManagerPanel">
+            <h3>Student Manager</h3>
+            <p class="muted">Manage students only in your assigned classes and sections.</p>
+            <div class="student-manager-workspace" id="studentManagerWorkspace">
+                <div class="student-manager-workspace-bar"><strong id="studentManagerWorkspaceTitle">Student workspace</strong><button type="button" class="portal-btn" id="studentManagerWorkspaceClose">Close</button></div>
+                <iframe id="studentManagerWorkspaceFrame" title="Assigned student workspace"></iframe>
+            </div>
+            <div class="student-manager-toolbar">
+                <select id="studentManagerClass" class="student-manager-filter" aria-label="Filter assigned class"><option value="">All assigned classes</option></select>
+                <select id="studentManagerSection" class="student-manager-filter" aria-label="Filter assigned section"><option value="">All assigned sections</option></select>
+                <input id="studentManagerSearch" class="student-manager-filter" type="search" placeholder="Search student name or ID" aria-label="Search students">
+            </div>
+            <div class="student-manager-grid" id="teacherStudentManagerList"><div class="empty-note">Loading assigned students...</div></div>
+        </section>
     </main>
 
     <script src="ai-chat.js"></script>
@@ -1428,6 +1455,7 @@
         let currentTeacherProfile = null;
         let remoteTeacherLeaveRequests = null;
         let remoteTeacherClassAssignments = null;
+        let teacherManagedStudents = [];
 
         function syncThemeMenu() {
             const isDark = document.body.classList.contains('portal-dark');
@@ -1694,6 +1722,123 @@
             return Array.from(rows.values());
         }
 
+        function normalizeTeacherPortalCampus(value = '') {
+            return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        }
+
+        function getTeacherPortalUniqueAssignments() {
+            const assignments = new Map();
+            const records = [
+                ...getSchedule(),
+                ...getTeacherClassAssignments(),
+                ...(Array.isArray(currentTeacherProfile?.assignedSections) ? currentTeacherProfile.assignedSections : [])
+            ];
+            records.forEach((record) => {
+                const className = String(record.classGrade || record.className || record.class || '').trim();
+                if (!className) return;
+                const section = String(record.section || '').trim();
+                const key = `${className.toLowerCase()}|${section.toLowerCase()}`;
+                const subjects = String(record.subject || record.subjects || '').split(/[,|]/).map((value) => value.trim()).filter(Boolean);
+                if (!assignments.has(key)) assignments.set(key, { className, section, campusName: record.campusName || record.branchName || '', assignedSubjects: [] });
+                const item = assignments.get(key);
+                subjects.forEach((subject) => { if (!item.assignedSubjects.some((value) => value.toLowerCase() === subject.toLowerCase())) item.assignedSubjects.push(subject); });
+            });
+            return [...assignments.values()];
+        }
+
+        function getTeacherPortalStudentSubjects(student = {}) {
+            const studentClass = String(student.classGrade || student.className || student.class || student.grade || '').trim().toLowerCase();
+            const studentSection = String(student.section || student.classSection || 'General').trim().toLowerCase();
+            const campus = normalizeTeacherPortalCampus(student.campusName || student.branchName || '');
+            const assignments = getTeacherPortalUniqueAssignments().filter((assignment) => {
+                if (assignment.className.toLowerCase() !== studentClass) return false;
+                if (assignment.section && assignment.section.toLowerCase() !== 'general' && assignment.section.toLowerCase() !== studentSection) return false;
+                const assignedCampus = normalizeTeacherPortalCampus(assignment.campusName);
+                const teacherCampus = normalizeTeacherPortalCampus(currentTeacherProfile?.campusName || loggedInUser?.campusName || '');
+                if (assignedCampus && campus && assignedCampus !== campus) return false;
+                if (!assignedCampus && teacherCampus && campus && teacherCampus !== campus) return false;
+                return true;
+            });
+            const explicit = [...new Set(assignments.flatMap((item) => item.assignedSubjects))];
+            return explicit.length ? explicit : String(currentTeacherProfile?.subject || '').split(/[,|]/).map((value) => value.trim()).filter(Boolean);
+        }
+
+        function renderStudentManager() {
+            const host = document.getElementById('teacherStudentManagerList');
+            if (!host) return;
+            const selectedClass = String(document.getElementById('studentManagerClass')?.value || '').toLowerCase();
+            const selectedSection = String(document.getElementById('studentManagerSection')?.value || '').toLowerCase();
+            const query = String(document.getElementById('studentManagerSearch')?.value || '').trim().toLowerCase();
+            const rows = teacherManagedStudents.filter((student) => {
+                const className = String(student.classGrade || student.className || student.class || '').trim().toLowerCase();
+                const section = String(student.section || student.classSection || 'General').trim().toLowerCase();
+                const studentId = String(student.studentCode || student.studentId || student.rollNo || student.id || '');
+                return (!selectedClass || className === selectedClass) && (!selectedSection || section === selectedSection) &&
+                    (!query || `${student.fullName || student.name || ''} ${studentId} ${className} ${section}`.toLowerCase().includes(query));
+            });
+            if (!rows.length) { host.innerHTML = '<div class="empty-note">No students found in your assigned classes.</div>'; return; }
+            host.innerHTML = rows.map((student) => {
+                const className = String(student.classGrade || student.className || student.class || student.grade || '');
+                const section = String(student.section || student.classSection || 'General');
+                const id = student.id || student.studentId || student.studentCode || '';
+                const assignedSubjects = getTeacherPortalStudentSubjects(student);
+                return `<article class="student-manager-card"><h4>${escapeHtml(student.fullName || student.name || 'Student')}</h4><div class="muted">ID: ${escapeHtml(student.studentCode || student.studentId || student.rollNo || student.id || '-')} · ${escapeHtml(className)} · ${escapeHtml(section)}</div><div class="muted" style="margin-top:.35rem">Subjects: ${escapeHtml(assignedSubjects.join(', ') || 'Class access')}</div><div class="student-manager-actions"><button type="button" data-student-module="student_performance.html" data-student-id="${escapeHtml(id)}" data-student-class="${escapeHtml(className)}" data-student-section="${escapeHtml(section)}">Exam Results</button></div></article>`;
+            }).join('');
+        }
+
+        async function loadStudentManager() {
+            const host = document.getElementById('teacherStudentManagerList');
+            if (!host) return;
+            try {
+                const response = await fetch(`${API_BASE_URL}/students`, { headers: authToken ? { Authorization: `Bearer ${authToken}` } : {} });
+                const result = response.ok ? await response.json() : [];
+                const students = Array.isArray(result) ? result : (result.students || []);
+                teacherManagedStudents = students.filter((student) => getTeacherPortalStudentSubjects(student).length > 0);
+            } catch (_error) { teacherManagedStudents = []; }
+            const assignments = getTeacherPortalUniqueAssignments();
+            const classSelect = document.getElementById('studentManagerClass');
+            if (classSelect) {
+                const classes = [...new Map(assignments.map((item) => [item.className.toLowerCase(), item.className])).values()];
+                classSelect.innerHTML = '<option value="">All assigned classes</option>' + classes.map((value) => `<option value="${escapeHtml(value.toLowerCase())}">${escapeHtml(value)}</option>`).join('');
+            }
+            const sectionSelect = document.getElementById('studentManagerSection');
+            if (sectionSelect) {
+                const sections = [...new Set(teacherManagedStudents.map((student) => String(student.section || student.classSection || 'General').trim()))].sort();
+                sectionSelect.innerHTML = '<option value="">All assigned sections</option>' + sections.map((value) => `<option value="${escapeHtml(value.toLowerCase())}">${escapeHtml(value)}</option>`).join('');
+            }
+            renderStudentManager();
+        }
+
+        function openStudentManagerModule(page, title, context = {}) {
+            const workspace = document.getElementById('studentManagerWorkspace');
+            const frame = document.getElementById('studentManagerWorkspaceFrame');
+            const assignments = getTeacherPortalUniqueAssignments();
+            if (!workspace || !frame) return;
+            if (!assignments.length) { showAppAlert('Admin has not assigned any class to your teacher account yet.', 'Access Restricted'); return; }
+            const selectedClass = String(context.studentClass || '').trim().toLowerCase();
+            const selectedSection = String(context.studentSection || '').trim().toLowerCase();
+            const scopedAssignments = assignments.filter((item) => (!selectedClass || item.className.toLowerCase() === selectedClass) && (!selectedSection || !item.section || item.section.toLowerCase() === 'general' || item.section.toLowerCase() === selectedSection));
+            const assignedClasses = [...new Set(scopedAssignments.map((item) => item.className))];
+            const assignedSubjects = [...new Set(scopedAssignments.flatMap((item) => item.assignedSubjects))];
+            const teacherAssignments = scopedAssignments.map((item) => ({ className: item.className, section: item.section, campusName: item.campusName, assignedSubjects: item.assignedSubjects }));
+            const query = new URLSearchParams({ embedded: 'teacher', assignedClasses: assignedClasses.join('|'), assignedSubjects: assignedSubjects.join('|'), teacherAssignments: JSON.stringify(teacherAssignments) });
+            if (context.studentId) query.set('studentId', context.studentId);
+            if (context.studentClass) query.set('class', context.studentClass);
+            if (context.studentSection) query.set('section', context.studentSection);
+            document.getElementById('studentManagerWorkspaceTitle').textContent = title || 'Student workspace';
+            workspace.classList.add('active');
+            frame.src = `${page}?${query.toString()}`;
+            frame.onload = () => {
+                try {
+                    const doc = frame.contentDocument;
+                    const style = doc.createElement('style');
+                    style.textContent = '.sidebar{display:none!important}.main-content{margin-left:0!important;width:100%!important;max-width:none!important}.header{padding-top:10px!important}.page-back-btn{display:none!important}';
+                    doc.head.appendChild(style);
+                } catch (_) { /* Same-origin workspace enhancement is optional. */ }
+            };
+            workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
         function getTeacherAttendanceMonth(attendanceStore, teacherId, month = monthKey()) {
             const direct = attendanceStore?.[`${teacherId}_${month}`];
             const legacy = attendanceStore?.[`teacher_${teacherId}_${month}`];
@@ -1952,6 +2097,7 @@
             renderAssignedClasses();
             renderAssignedLectures();
             renderSelfAttendance();
+            loadStudentManager();
         }
 
         function showTeacherPanel(panelId) {
@@ -2306,6 +2452,24 @@
             document.getElementById('teacherComplaintFile')?.addEventListener('change', updateTeacherComplaintFileLabel);
             document.getElementById('teacherLeaveForm')?.addEventListener('submit', submitTeacherLeave);
             document.getElementById('teacherAttendanceMonth')?.addEventListener('change', renderSelfAttendance);
+            document.getElementById('studentManagerClass')?.addEventListener('change', renderStudentManager);
+            document.getElementById('studentManagerSection')?.addEventListener('change', renderStudentManager);
+            document.getElementById('studentManagerSearch')?.addEventListener('input', renderStudentManager);
+            document.getElementById('teacherStudentManagerList')?.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-student-module]');
+                if (!button) return;
+                const label = button.textContent.trim();
+                openStudentManagerModule(button.dataset.studentModule, label, {
+                    studentId: button.dataset.studentId,
+                    studentClass: button.dataset.studentClass,
+                    studentSection: button.dataset.studentSection
+                });
+            });
+            document.getElementById('studentManagerWorkspaceClose')?.addEventListener('click', () => {
+                document.getElementById('studentManagerWorkspace')?.classList.remove('active');
+                const frame = document.getElementById('studentManagerWorkspaceFrame');
+                if (frame) frame.src = 'about:blank';
+            });
         }
 
         function updateTeacherComplaintFileLabel() {

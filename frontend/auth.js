@@ -731,9 +731,9 @@
                 { type: 'link', page: 'student_performance.html', label: 'Student Performance', icon: 'trending-up' },
                 { type: 'link', page: 'classes.html', label: 'Classes', icon: 'school' },
                 { type: 'link', page: 'students.html', label: 'Students', icon: 'users' },
-                { type: 'dropdown', label: 'Students Scheduling', icon: 'calendar-clock', children: [
-                    { page: 'student_scheduling.html', label: 'Scheduling & Modules', icon: 'calendar-clock' }
-                ] },
+                { type: 'link', page: 'students.html', hash: '#weekly', label: 'Weekly Student Report', icon: 'clipboard-check' },
+                { type: 'link', page: 'students.html', hash: '#status', label: 'Examination Report', icon: 'file-check-2' },
+                { type: 'link', page: 'student_scheduling.html', label: 'Students Scheduling', icon: 'calendar-clock' },
                 { type: 'link', page: 'families.html', label: 'Families', icon: 'home' },
                 { type: 'link', page: 'teachers.html', label: 'Teachers', icon: 'book-open' },
                 { type: 'link', page: 'teacher_scheduling.html', label: 'Teachers Scheduling', icon: 'calendar-days' },

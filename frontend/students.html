@@ -226,6 +226,21 @@
             flex: 1 1 auto;
         }
 
+        body.students-status-view #studentsTable th:nth-child(4),
+        body.students-status-view #studentsTable td:nth-child(4),
+        body.students-status-view #studentsTable th:nth-child(7),
+        body.students-status-view #studentsTable td:nth-child(7),
+        body.students-status-view #studentsTable th:nth-child(8),
+        body.students-status-view #studentsTable td:nth-child(8),
+        body.students-status-view #studentsTable th:nth-child(9),
+        body.students-status-view #studentsTable td:nth-child(9) { display: none; }
+
+        body.students-status-view .student-toolbar-left { display: grid; grid-template-columns: minmax(115px, auto) repeat(4, minmax(145px, 1fr)); align-items: end; gap: 12px; width: 100%; }
+        body.students-status-view .student-stat { min-width: 0; white-space: nowrap; }
+        body.students-status-view .student-filter-group { width: auto; min-width: 0; max-width: none; flex: initial; }
+        body.students-status-view .student-toolbar > .student-add-btn { display: none !important; }
+        @media (max-width: 900px) { body.students-status-view .student-toolbar-left { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.students-status-view .student-stat { grid-column: 1 / -1; } }
+
         .student-stat {
             font-weight: 700;
             color: var(--text-secondary);
@@ -1164,7 +1179,7 @@
         <!-- Main Content -->
         <main class="main-content">
             <header class="header">
-                <h1>Student Management</h1>
+                <h1 id="studentsPageHeading">Student Management</h1>
             </header>
 
             <div class="student-toolbar">
@@ -1182,7 +1197,7 @@
                         </div>
                     </div>
                     <div class="student-filter-group">
-                        <label for="studentQuickFilterTrigger">Quick Filter</label>
+                        <label for="studentQuickFilterTrigger" id="studentQuickFilterLabel">Quick Filter</label>
                         <div class="student-multifilter" id="studentQuickFilterMulti">
                             <button class="student-multifilter-trigger" type="button" id="studentQuickFilterTrigger"
                                 aria-haspopup="listbox" aria-expanded="false">
@@ -1199,6 +1214,23 @@
                             style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: #ffffff; font-weight: 700;">
                             <option value="school">School Student List</option>
                             <option value="outer">Outer Student List</option>
+                        </select>
+                    </div>
+                    <div class="student-filter-group exam-report-filter" id="examReportYearFilterWrap" style="display:none">
+                        <label for="examReportYear">Report Year</label>
+                        <select id="examReportYear" class="student-filter-control"><option value="">All Years</option></select>
+                    </div>
+                    <div class="student-filter-group exam-report-filter" id="weeklyReportRangeWrap" style="display:none">
+                        <label>Week From / To</label>
+                        <div style="display:flex;gap:6px"><input type="date" id="weeklyReportFrom" aria-label="Week from"><input type="date" id="weeklyReportTo" aria-label="Week to"></div>
+                    </div>
+                    <div class="student-filter-group exam-report-filter" id="examReportTypeFilterWrap" style="display:none">
+                        <label for="examReportType">Select Exam Type</label>
+                        <select id="examReportType" class="student-filter-control">
+                            <option value="First Term">First Term</option>
+                            <option value="Mid Term">Mid Term</option>
+                            <option value="Third Term">Third Term</option>
+                            <option value="Final">Final</option>
                         </select>
                     </div>
                     <button class="btn btn-outline student-print-btn" type="button" onclick="printStudentsList()">

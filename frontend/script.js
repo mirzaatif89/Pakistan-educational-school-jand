@@ -17,6 +17,7 @@ const STORAGE_KEY_ALUMNI = 'eduCore_alumni';
 const STORAGE_KEY_COMPLAINTS = 'eduCore_complaints';
 const SIDEBAR_SCROLL_KEY = 'eduCore_sidebar_scroll_position';
 let teacherScheduleDraft = [];
+let studentExamReportRecords = null;
 
 // === REAL-TIME SQL CONFIGURATION ===
 // Auto-detect environment: Use localhost for development, or environment variable for production
@@ -961,6 +962,42 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(normalizedStudents));
         }
         renderStudents(); // Initial Load
+        loadStudentExamReportRecords().then(() => {
+            const yearSelect = document.getElementById('examReportYear');
+            if (yearSelect) {
+                const years = [...new Set((studentExamReportRecords || []).filter((record) => record.skill === '__subject_marks__').map((record) => String(record.examYear || record.session || String(record.performanceDate || '').slice(0, 4))).filter(Boolean))].sort().reverse();
+                yearSelect.innerHTML = '<option value="">All Years</option>' + years.map((year) => `<option value="${escapeHtml(year)}">${escapeHtml(year)}</option>`).join('');
+            }
+        });
+        const examYearSelect = document.getElementById('examReportYear');
+        const examTypeSelect = document.getElementById('examReportType');
+        [examYearSelect, examTypeSelect, document.getElementById('weeklyReportFrom'), document.getElementById('weeklyReportTo')].forEach((control) => control?.addEventListener('change', renderStudents));
+        const syncStudentStatusView = () => {
+            const weeklyView = window.location.hash === '#weekly';
+            const examView = window.location.hash === '#status';
+            const statusView = weeklyView || examView;
+            document.body.classList.toggle('students-status-view', statusView);
+            const heading = document.getElementById('studentsPageHeading');
+            if (heading) heading.textContent = weeklyView ? 'Weekly Student Reports' : examView ? 'Examination Reports' : 'Student Management';
+            document.querySelectorAll('.exam-report-filter').forEach((control) => { control.style.display = 'none'; });
+            const rangeFilter = document.getElementById('weeklyReportRangeWrap');
+            if (rangeFilter) rangeFilter.style.display = weeklyView ? '' : 'none';
+            document.getElementById('examReportYearFilterWrap').style.display = examView ? '' : 'none';
+            document.getElementById('examReportTypeFilterWrap').style.display = examView ? '' : 'none';
+            const yearSelect = document.getElementById('examReportYear');
+            if (yearSelect && Array.isArray(studentExamReportRecords)) {
+                const years = [...new Set(studentExamReportRecords.filter((record) => record.skill === '__subject_marks__').map((record) => String(record.examYear || record.session || String(record.performanceDate || '').slice(0, 4))).filter(Boolean))].sort().reverse();
+                const previousYear = yearSelect.value;
+                yearSelect.innerHTML = '<option value="">All Years</option>' + years.map((year) => `<option value="${escapeHtml(year)}">${escapeHtml(year)}</option>`).join('');
+                if (years.includes(previousYear)) yearSelect.value = previousYear;
+            }
+            const quickLabel = document.getElementById('studentQuickFilterLabel');
+            if (quickLabel) quickLabel.textContent = 'Class Filter';
+            if (statusView && studentExamReportRecords === null) loadStudentExamReportRecords();
+            renderStudents();
+        };
+        window.addEventListener('hashchange', syncStudentStatusView);
+        syncStudentStatusView();
         refreshStudentsFromSQL()
             .then(() => renderStudents())
             .catch((error) => {
@@ -3248,6 +3285,8 @@ function ensureAdminSidebarCompleteness() {
         { page: 'student_performance.html', label: 'Student Performance', icon: 'trending-up' },
         { page: 'classes.html', label: 'Classes', icon: 'school' },
         { page: 'students.html', label: 'Students', icon: 'users' },
+        { page: 'students.html', hash: '#weekly', label: 'Weekly Student Report', icon: 'clipboard-check' },
+        { page: 'students.html', hash: '#status', label: 'Examination Report', icon: 'file-check-2' },
         { page: 'student_scheduling.html', label: 'Students Scheduling', icon: 'calendar-clock' },
         { page: 'families.html', label: 'Families', icon: 'home' },
         { page: 'teachers.html', label: 'Teachers', icon: 'book-open' },
@@ -3282,9 +3321,11 @@ function ensureAdminSidebarCompleteness() {
     const navLinkKey = (href = '') => {
         const raw = String(href || '');
         const hash = raw.includes('#') ? `#${raw.split('#').pop()}` : '';
-        return `${normalizeClientPageName(raw)}${hash}`;
+        const page = raw.split('#')[0];
+        return `${normalizeClientPageName(page)}${hash}`;
     };
-    const itemKey = (item) => `${item.page}${item.hash || ''}`;
+    const itemKey = (item) => `${normalizeClientPageName(item.page)}${item.hash || ''}`;
+    const linkedItem = (item) => ({ ...item, page: item.page.split('#')[0], hash: item.hash || (item.page.includes('#') ? `#${item.page.split('#').pop()}` : '') });
     const existingPages = () => new Set(Array.from(navLinks.querySelectorAll('a[href]'))
         .map((link) => navLinkKey(link.getAttribute('href') || '')));
 
@@ -3293,10 +3334,11 @@ function ensureAdminSidebarCompleteness() {
     let existing = existingPages();
 
     completeLinks.forEach((item) => {
-        if (existing.has(itemKey(item))) return;
+        const normalizedItem = linkedItem(item);
+        if (existing.has(itemKey(normalizedItem))) return;
         const link = document.createElement('a');
-        link.href = `${toRoutePath(item.page)}${item.hash || ''}`;
-        link.className = `nav-item${currentPage === item.page && (!item.hash || window.location.hash === item.hash) ? ' active' : ''}`;
+        link.href = `${toRoutePath(normalizedItem.page)}${normalizedItem.hash || ''}`;
+        link.className = `nav-item${currentPage === normalizeClientPageName(normalizedItem.page) && (!normalizedItem.hash || window.location.hash === normalizedItem.hash) ? ' active' : ''}`;
         link.dataset.adminCompleteLink = 'true';
         link.innerHTML = `<i data-lucide="${item.icon}"></i><span>${item.label}</span>`;
         if (logoutLink) {
@@ -3328,6 +3370,7 @@ function renderAdminSidebarSequence() {
             'student_diary.html',
             'student_leave_requests.html',
             'student_courses.html',
+            'student_performance.html',
             'quiz_uploading.html',
             'lecture_uploading.html',
             'exam_schedule.html',
@@ -3358,9 +3401,9 @@ function renderAdminSidebarSequence() {
         { type: 'link', page: 'student_performance.html', label: 'Student Performance', icon: 'trending-up' },
         { type: 'link', page: 'classes.html', label: 'Classes', icon: 'school' },
         { type: 'link', page: 'students.html', label: 'Students', icon: 'users' },
-        { type: 'dropdown', label: 'Students Scheduling', icon: 'calendar-clock', children: [
-            { page: 'student_scheduling.html', label: 'Scheduling & Modules', icon: 'calendar-clock' }
-        ] },
+        { type: 'link', page: 'students.html', hash: '#weekly', label: 'Weekly Student Report', icon: 'clipboard-check' },
+        { type: 'link', page: 'students.html', hash: '#status', label: 'Examination Report', icon: 'file-check-2' },
+        { type: 'link', page: 'student_scheduling.html', label: 'Students Scheduling', icon: 'calendar-clock' },
         { type: 'link', page: 'families.html', label: 'Families', icon: 'home' },
         { type: 'link', page: 'teachers.html', label: 'Teachers', icon: 'book-open' },
         { type: 'link', page: 'teacher_scheduling.html', label: 'Teachers Scheduling', icon: 'calendar-days' },
@@ -3513,44 +3556,17 @@ function ensureSchedulingNav() {
     const navLinks = document.querySelector('.nav-links');
     const loggedInUser = getLoggedInUser();
     if (!navLinks || !loggedInUser || loggedInUser.role !== 'Admin') return;
-    if (navLinks.querySelector('[data-scheduling-nav]')) return;
-
     const currentPage = getCurrentPageName();
-    const studentSchedulingPages = ['student_scheduling.html', 'assignments.html', 'assignment_uploading.html', 'student_timetable.html', 'student_diary.html', 'student_leave_requests.html', 'student_courses.html', 'quiz_uploading.html', 'lecture_uploading.html', 'exam_schedule.html', 'stuck_off.html'];
+    const studentSchedulingPages = ['student_scheduling.html', 'assignments.html', 'assignment_uploading.html', 'student_timetable.html', 'student_diary.html', 'student_leave_requests.html', 'student_courses.html', 'student_performance.html', 'quiz_uploading.html', 'lecture_uploading.html', 'exam_schedule.html', 'stuck_off.html'];
     const isStudentSchedulingPage = studentSchedulingPages.includes(currentPage);
     const teacherSchedulingPages = ['teacher_scheduling.html', 'teacher_timetable.html', 'teacher_assigned_classes.html', 'teacher_leave_requests.html'];
     const isTeacherSchedulingPage = teacherSchedulingPages.includes(currentPage);
-    const insertAfter = Array.from(navLinks.querySelectorAll('a[href]'))
-        .find((link) => normalizeClientPageName(link.getAttribute('href') || '') === 'students.html');
-
-    const wrapper = document.createElement('div');
-    wrapper.dataset.schedulingNav = 'true';
-    wrapper.innerHTML = `
-        <a href="${toRoutePath('student_scheduling.html')}" class="nav-item${isStudentSchedulingPage ? ' active' : ''}">
-            <i data-lucide="users"></i>
-            <span>Student Scheduling</span>
-        </a>
-        <a href="${toRoutePath('quiz_uploading.html')}" class="nav-item${currentPage === 'quiz_uploading.html' ? ' active' : ''}">
-            <i data-lucide="circle-help"></i>
-            <span>Quiz Uploading</span>
-        </a>
-        <a href="${toRoutePath('lecture_uploading.html')}" class="nav-item${currentPage === 'lecture_uploading.html' ? ' active' : ''}">
-            <i data-lucide="presentation"></i>
-            <span>Lecture Uploading</span>
-        </a>
-        <a href="${toRoutePath('teacher_scheduling.html')}" class="nav-item${isTeacherSchedulingPage ? ' active' : ''}">
-            <i data-lucide="book-open"></i>
-            <span>Teacher Scheduling</span>
-        </a>
-    `;
-
-    if (insertAfter) {
-        insertAfter.insertAdjacentElement('afterend', wrapper);
-    } else {
-        navLinks.appendChild(wrapper);
-    }
-
-    if (window.lucide) window.lucide.createIcons();
+    const schedulingLink = Array.from(navLinks.querySelectorAll('a[href]'))
+        .find((link) => normalizeClientPageName(link.getAttribute('href') || '') === 'student_scheduling.html');
+    if (schedulingLink) schedulingLink.classList.toggle('active', isStudentSchedulingPage);
+    const teacherSchedulingLink = Array.from(navLinks.querySelectorAll('a[href]'))
+        .find((link) => normalizeClientPageName(link.getAttribute('href') || '') === 'teacher_scheduling.html');
+    if (teacherSchedulingLink) teacherSchedulingLink.classList.toggle('active', isTeacherSchedulingPage);
 }
 
 function applyStudentActionPermissions() {
@@ -6836,6 +6852,112 @@ function runStudentSearchFromInput(inputElement) {
     }
 }
 
+function normalizeSchoolExamType(value) {
+    const text = String(value || 'Mid Term').trim().toLowerCase().replace(/[_-]+/g, ' ');
+    if (text.includes('first') || text.includes('term 1')) return 'First Term';
+    if (text.includes('third') || text.includes('term 3')) return 'Third Term';
+    if (text.includes('final') || text.includes('annual')) return 'Final';
+    return 'Mid Term';
+}
+
+async function loadStudentExamReportRecords() {
+    try {
+        const [response, weeklyResponse] = await Promise.all([
+            fetch(`${API_BASE_URL}/student-results`),
+            fetch(`${API_BASE_URL}/student-performance`)
+        ]);
+        const data = await response.json();
+        const weeklyData = await weeklyResponse.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Exam records could not be loaded.');
+        let localMarks = [];
+        try { localMarks = JSON.parse(localStorage.getItem('eduCore_student_skill_performance') || '[]'); } catch (_) {}
+        const resultMarks = (Array.isArray(data.results) ? data.results : []).flatMap((result) => {
+            const year = String(result.examYear || result.session || String(result.performanceDate || '').slice(0, 4));
+            const type = normalizeSchoolExamType(result.examType || result.termTitle || result.examName || 'Mid Term');
+            const subjects = Array.isArray(result.subjects) && result.subjects.length ? result.subjects : (result.subject ? [result] : []);
+            return subjects.filter((subject) => subject.subject && subject.obtainedMarks != null && subject.obtainedMarks !== '')
+                .map((subject) => ({ ...result, ...subject, examYear: year, examType: type, skill: '__subject_marks__' }));
+        });
+        const weeklyResults = weeklyResponse.ok && weeklyData.success && Array.isArray(weeklyData.performances)
+            ? weeklyData.performances.filter((record) => record.skill && record.skill !== '__subject_marks__')
+            : [];
+        const records = new Map();
+        [...(Array.isArray(localMarks) ? localMarks : []), ...resultMarks, ...weeklyResults].forEach((item) => {
+            if (!item?.studentId || (!item?.subject && !item?.skill)) return;
+            if (item.skill === '__subject_marks__' && (item.obtainedMarks == null || item.obtainedMarks === '')) return;
+            records.set(String(item.id || `${item.studentId}-${item.subject || item.skill}-${item.examType}-${item.examYear}-${item.performanceDate}`), item);
+        });
+        studentExamReportRecords = [...records.values()];
+    } catch (error) {
+        studentExamReportRecords = [];
+        console.warn('Exam report records could not be loaded:', error);
+    }
+    if (['#status', '#weekly'].includes(window.location.hash)) renderStudents();
+}
+
+function openStudentPerformanceReportFromEncoded(encodedPayload) {
+    let student = {};
+    try { student = JSON.parse(decodeURIComponent(encodedPayload || '')) || {}; } catch (_) {}
+    const examYear = String(document.getElementById('examReportYear')?.value || '');
+    const examType = normalizeSchoolExamType(document.getElementById('examReportType')?.value || 'Mid Term');
+    if (!studentExamReportRecords) {
+        loadStudentExamReportRecords().then(() => openStudentPerformanceReportFromEncoded(encodedPayload));
+        return;
+    }
+    const normalizeName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const records = (Array.isArray(studentExamReportRecords) ? studentExamReportRecords : []).filter((record) => record.skill === '__subject_marks__').filter((record) =>
+        String(record.studentId || '') === String(student.id || '') ||
+        (normalizeName(record.studentName) && normalizeName(record.studentName) === normalizeName(student.fullName))
+    ).filter((record) => {
+        const year = String(record.examYear || record.session || String(record.performanceDate || '').slice(0, 4));
+        return (!examYear || year === examYear) && normalizeSchoolExamType(record.examType || record.examName) === examType;
+    });
+    const totalObtained = records.reduce((sum, item) => sum + (Number(item.obtainedMarks) || 0), 0);
+    const totalMarks = records.reduce((sum, item) => sum + (Number(item.totalMarks) || 0), 0);
+    const percentage = totalMarks ? Math.round(totalObtained / totalMarks * 100) : 0;
+    const grade = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B' : percentage >= 60 ? 'C' : percentage >= 50 ? 'D' : 'F';
+    const branding = getBrandingSettings();
+    const safe = (value) => escapeHtml(value ?? '-');
+    const rows = records.map((item) => `<tr><td>${safe(item.subject)}</td><td>${safe(item.obtainedMarks)}</td><td>${safe(item.totalMarks)}</td><td>${item.totalMarks ? `${Math.round(Number(item.obtainedMarks) / Number(item.totalMarks) * 100)}%` : '-'}</td><td>${safe(item.grade || '-')}</td></tr>`).join('');
+    const overlay = document.createElement('div');
+    overlay.className = 'exam-report-overlay';
+    overlay.innerHTML = `<style>
+        .exam-report-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(13,25,38,.72)}.exam-report-card{box-sizing:border-box;width:min(1000px,calc(100vw - 36px));max-height:94vh;overflow:auto;background:#fff;border:1px solid #172b43;padding:22px 28px;color:#182638;font-family:Arial,sans-serif}.exam-report-actions{display:flex;justify-content:flex-end;gap:8px}.exam-report-actions button{padding:9px 16px;cursor:pointer}.exam-report-heading{text-align:center;border-bottom:3px solid #152b44;padding:10px}.exam-report-heading img{width:55px;height:55px;object-fit:contain;vertical-align:middle;margin-right:12px}.exam-report-student,.exam-report-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0;padding:12px;border:1px solid #bbc6cd}.exam-report-table{width:100%;border-collapse:collapse}.exam-report-table th,.exam-report-table td{padding:9px;border:1px solid #aebac1;text-align:left}.exam-report-table th{background:#e9edf0}.exam-report-summary{grid-template-columns:repeat(4,1fr);text-align:center}.exam-report-summary b,.exam-report-summary strong{display:block;margin:5px}.exam-report-signatures{display:flex;justify-content:space-around;margin:55px 0 10px}.exam-report-signatures span{border-top:1px solid #555;padding:8px 30px}@media(max-width:600px){.exam-report-card{padding:12px}.exam-report-student,.exam-report-summary{grid-template-columns:repeat(2,1fr)}}@media print{@page{size:A4 portrait;margin:8mm}body>*:not(.exam-report-overlay){display:none!important}.exam-report-overlay{position:static;background:#fff;padding:0}.exam-report-card{max-height:none;width:100%;border:0;padding:0}.exam-report-actions{display:none}}
+    </style><article class="exam-report-card"><div class="exam-report-actions"><button type="button" data-report-close>Close</button><button type="button" data-report-print>Print</button></div><header class="exam-report-heading"><img src="${safe(getBrandingLogoSrc())}" alt="School logo"><strong>${safe(branding.schoolName || branding.schoolTitle || 'PESS JAND')}</strong><h1>Examination Report</h1></header><section class="exam-report-student"><div><b>Student:</b> ${safe(student.fullName)}</div><div><b>Student ID:</b> ${safe(student.studentCode || student.rollNo)}</div><div><b>Father:</b> ${safe(student.fatherName)}</div><div><b>Class:</b> ${safe(student.classGrade)}</div><div><b>Section:</b> ${safe(student.section || 'General')}</div><div><b>Year / Exam:</b> ${safe(examYear || 'All years')} / ${safe(examType)}</div></section><table class="exam-report-table"><thead><tr><th>Subject</th><th>Obtained</th><th>Total</th><th>Percentage</th><th>Grade</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No exam marks found for this student and selection.</td></tr>'}</tbody><tfoot><tr><th>Total</th><th>${totalObtained}</th><th>${totalMarks}</th><th>${totalMarks ? `${percentage}%` : '-'}</th><th>${totalMarks ? grade : '-'}</th></tr></tfoot></table><section class="exam-report-summary"><div><b>Obtained Marks</b><strong>${totalObtained}</strong></div><div><b>Total Marks</b><strong>${totalMarks}</strong></div><div><b>Percentage</b><strong>${totalMarks ? `${percentage}%` : '-'}</strong></div><div><b>Grade</b><strong>${totalMarks ? grade : '-'}</strong></div></section><h3>Teacher Remarks</h3><p style="min-height:42px;border-bottom:1px solid #aaa"></p><div class="exam-report-signatures"><span>Class Teacher</span><span>Principal</span></div></article>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-report-close]').onclick = () => overlay.remove();
+    overlay.querySelector('[data-report-print]').onclick = () => window.print();
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.remove(); });
+}
+
+function openStudentWeeklyReportFromEncoded(encodedPayload) {
+    let student = {};
+    try { student = JSON.parse(decodeURIComponent(encodedPayload || '')) || {}; } catch (_) {}
+    const records = Array.isArray(studentExamReportRecords) ? studentExamReportRecords : (() => { try { return JSON.parse(localStorage.getItem('eduCore_student_skill_performance') || '[]'); } catch (_) { return []; } })();
+    const normalizeName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const matching = (Array.isArray(records) ? records : []).filter((item) =>
+        String(item.studentId || '') === String(student.id || '') ||
+        (normalizeName(item.studentName) && normalizeName(item.studentName) === normalizeName(student.fullName))
+    );
+    const fromInput = document.getElementById('weeklyReportFrom')?.value || '';
+    const toInput = document.getElementById('weeklyReportTo')?.value || '';
+    const withinRange = (item) => {
+        const date = String(item.performanceDate || item.weekStart || item.date || item.createdAt || '').slice(0, 10);
+        return (!fromInput || date >= fromInput) && (!toInput || date <= toInput);
+    };
+    const weeklyRecords = matching.filter((item) => withinRange(item) && item.skill !== '__subject_marks__' && (item.skill || item.assessmentItem || item.assessmentSection || item.remarks));
+    const esc = (value) => escapeHtml(value ?? '-');
+    const rows = weeklyRecords.map((item) => `<tr><td>${esc(item.performanceDate || item.weekStart || item.date || item.createdAt?.slice(0, 10))}</td><td>${esc(item.subject || item.assessmentSection || 'Weekly performance')} — ${esc(item.assessmentItem || item.skill || item.title || item.category || 'Skill')}</td><td>${esc(item.rating || item.grade || item.assessmentRating || item.learningOutcome || '-')}</td><td>${esc(item.remarks || item.excellentDescription || item.satisfactoryDescription || item.needsPracticeDescription || item.comment || item.details || '-')}</td></tr>`).join('');
+    const branding = getBrandingSettings();
+    const overlay = document.createElement('div');
+    overlay.className = 'exam-report-overlay';
+    overlay.innerHTML = `<style>.exam-report-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(13,25,38,.72)}.exam-report-card{box-sizing:border-box;width:min(1000px,calc(100vw - 36px));max-height:94vh;overflow:auto;background:#fff;border:1px solid #172b43;padding:22px 28px;color:#182638;font-family:Arial,sans-serif}.exam-report-actions{display:flex;justify-content:flex-end;gap:8px}.exam-report-actions button{padding:9px 16px;cursor:pointer}.exam-report-heading{text-align:center;border-bottom:3px solid #152b44;padding:10px}.exam-report-student{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0;padding:12px;border:1px solid #bbc6cd}.exam-report-table{width:100%;border-collapse:collapse}.exam-report-table th,.exam-report-table td{padding:9px;border:1px solid #aebac1;text-align:left}.exam-report-table th{background:#e9edf0}.exam-report-signatures{display:flex;justify-content:space-around;margin:55px 0 10px}.exam-report-signatures span{border-top:1px solid #555;padding:8px 30px}@media print{@page{size:A4 portrait;margin:8mm}body>*:not(.exam-report-overlay){display:none!important}.exam-report-overlay{position:static;background:#fff;padding:0}.exam-report-card{max-height:none;width:100%;border:0;padding:0}.exam-report-actions{display:none}}</style><article class="exam-report-card"><div class="exam-report-actions"><button type="button" data-report-close>Close</button><button type="button" data-report-print>Print</button></div><header class="exam-report-heading"><h1>Weekly Student Report</h1><strong>${esc(branding.schoolName || branding.schoolTitle || 'PESS JAND')}</strong></header><section class="exam-report-student"><div><b>Student:</b> ${esc(student.fullName)}</div><div><b>Student ID:</b> ${esc(student.studentCode || student.rollNo)}</div><div><b>Father:</b> ${esc(student.fatherName)}</div><div><b>Class:</b> ${esc(student.classGrade)}</div><div><b>Section:</b> ${esc(student.section || 'General')}</div><div><b>Week:</b> ${esc(fromInput || 'All')} to ${esc(toInput || 'All')}</div></section><table class="exam-report-table"><thead><tr><th>Date</th><th>Skill / Area</th><th>Rating</th><th>Teacher Remarks</th></tr></thead><tbody>${rows || '<tr><td colspan="4">No weekly performance entries found for this student and date range.</td></tr>'}</tbody></table><div class="exam-report-signatures"><span>Class Teacher</span><span>Parent / Guardian</span></div></article>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-report-close]').onclick = () => overlay.remove();
+    overlay.querySelector('[data-report-print]').onclick = () => window.print();
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.remove(); });
+}
+
 function renderStudents(term = '') {
     const tbody = document.getElementById('studentTableBody');
     if (!tbody) return;
@@ -6881,7 +7003,7 @@ function renderStudents(term = '') {
     }
 
     const students = getArrayData(STORAGE_KEY_STUDENTS);
-    const filtered = students.filter(s =>
+    let filtered = students.filter(s =>
         (
             !activeSearchTerm ||
             (columnSearch
@@ -6900,6 +7022,41 @@ function renderStudents(term = '') {
         !isStudentTerminated(s)
     );
 
+    const statusReportView = ['students.html', 'students'].includes(getCurrentPageName()) && ['#status', '#weekly'].includes(window.location.hash);
+    if (['students.html', 'students'].includes(getCurrentPageName()) && window.location.hash === '#status') {
+        const selectedYear = String(document.getElementById('examReportYear')?.value || '');
+        const selectedType = normalizeSchoolExamType(document.getElementById('examReportType')?.value || 'Mid Term');
+        const matchingRecords = (Array.isArray(studentExamReportRecords) ? studentExamReportRecords : []).filter((record) => record.skill === '__subject_marks__').filter((record) => {
+            const recordCampus = normalizeCampusFilterValue(record.campusName || record.branchName || record.campus || '');
+            if (campusSet.size && !campusSet.has(recordCampus)) return false;
+            const recordClass = String(record.classGrade || record.className || '').trim().toLowerCase();
+            if (classSet.size && !classSet.has(recordClass)) return false;
+            const year = String(record.examYear || record.session || String(record.performanceDate || '').slice(0, 4));
+            return (!selectedYear || year === selectedYear) && normalizeSchoolExamType(record.examType || record.examName) === selectedType;
+        });
+        const normalizeName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        filtered = filtered.filter((student) => matchingRecords.some((record) =>
+            String(record.studentId || '') === String(student.id || '') ||
+            (normalizeName(record.studentName) && normalizeName(record.studentName) === normalizeName(student.fullName))
+        ));
+    }
+    if (['students.html', 'students'].includes(getCurrentPageName()) && window.location.hash === '#weekly' && Array.isArray(studentExamReportRecords)) {
+        const fromInput = String(document.getElementById('weeklyReportFrom')?.value || '');
+        const toInput = String(document.getElementById('weeklyReportTo')?.value || '');
+        const weeklyRecords = studentExamReportRecords.filter((record) => record.skill && record.skill !== '__subject_marks__').filter((record) => {
+            const date = String(record.performanceDate || '').slice(0, 10);
+            const recordCampus = normalizeCampusFilterValue(record.campusName || record.branchName || record.campus || '');
+            const recordClass = String(record.classGrade || record.className || '').trim().toLowerCase();
+            return (!fromInput || date >= fromInput) && (!toInput || date <= toInput) &&
+                (!campusSet.size || campusSet.has(recordCampus)) && (!classSet.size || classSet.has(recordClass));
+        });
+        const normalizeName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        filtered = filtered.filter((student) => weeklyRecords.some((record) =>
+            String(record.studentId || '') === String(student.id || '') ||
+            (normalizeName(record.studentName) && normalizeName(record.studentName) === normalizeName(student.fullName))
+        ));
+    }
+
     // Update total count display - Use filtered results length as requested
     const totalCountEl = document.getElementById('totalStudentCount');
     if (totalCountEl) totalCountEl.innerText = filtered.length;
@@ -6909,7 +7066,7 @@ function renderStudents(term = '') {
 
     if (filtered.length === 0) {
         if (noData) {
-            noData.textContent = activeSearchTerm ? 'No record found.' : 'No students found. Add one to get started!';
+            noData.textContent = statusReportView ? (window.location.hash === '#weekly' ? 'No weekly student records found for this date range.' : 'No students have marks for this year and exam type.') : (activeSearchTerm ? 'No record found.' : 'No students found. Add one to get started!');
             noData.style.display = 'block';
         }
     } else {
@@ -6940,7 +7097,7 @@ function renderStudents(term = '') {
                 <td>${s.gender || '-'}</td>
                 <td><span class="status-badge ${statusClass}">${statusLabel}</span></td>
                 <td><div class="table-action-wrap">
-                    <select class="table-action-select" onchange="handleStudentActionSelect(this, '${encodedStudent}', '${s.id}', ${isBranchUser ? 1 : 0})">
+                    ${statusReportView ? (window.location.hash === '#weekly' ? `<button type="button" class="btn btn-outline" onclick="openStudentWeeklyReportFromEncoded('${encodedStudent}')">Weekly Report</button>` : `<button type="button" class="btn btn-outline" onclick="openStudentPerformanceReportFromEncoded('${encodedStudent}')">Examination Report</button>`) : `<select class="table-action-select" onchange="handleStudentActionSelect(this, '${encodedStudent}', '${s.id}', ${isBranchUser ? 1 : 0})">
                         <option value="">Actions</option>
                         <option value="view">View</option>
                         <option value="print_admission">Print Admission Form</option>
@@ -6949,7 +7106,7 @@ function renderStudents(term = '') {
                         ${canEditStudents ? '<option value="edit">Edit</option>' : ''}
                         ${canEditStudents ? (terminated ? '<option value="reactivate">Reactivate</option>' : '<option value="stuckoff">Stuck-Off</option>') : ''}
                         ${canDeleteStudents ? '<option value="delete">Delete</option>' : ''}
-                    </select>
+                    </select>`}
                 </div>
                 </td>
             `;
