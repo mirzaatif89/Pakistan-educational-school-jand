@@ -3190,8 +3190,8 @@
             const subjectBlocks = diaryItems.map((item, index) => `
                 <tr>
                     <td>${index + 1}<\/td>
-                    <td>${escapeHtml(item.title || 'Subject')}<\/td>
-                    <td>${escapeHtml(item.details || '-').replace(/\n/g, '<br>')}<\/td>
+                    <td>${escapeHtml(item.title || 'Class Diary')}<\/td>
+                    <td>${item.file?.dataUrl ? `<img src="${item.file.dataUrl}" style="max-width:100%;max-height:680px;object-fit:contain;display:block;margin-bottom:8px">` : ''}${escapeHtml(item.details || '-').replace(/\n/g, '<br>')}<\/td>
                 <\/tr>
             `).join('');
             const logoMarkup = logoDataUrl
@@ -3269,7 +3269,7 @@
         async function downloadPortalDiaryGroup(encodedGroupKey) {
             const groupKey = decodeURIComponent(encodedGroupKey || '');
             const items = getPortalData(STUDENT_DIARY_KEY).filter((entry) => {
-                const campusKey = `${entry.campusName || '-'}|${entry.classGrade || '-'}|${entry.date || '-'}`;
+                const campusKey = `${entry.campusName || '-'}|${entry.classGrade || '-'}|${entry.date || '-'}|${entry.section || 'General'}`;
                 const legacyKey = `${entry.classGrade || '-'}|${entry.date || '-'}`;
                 return campusKey === groupKey || legacyKey === groupKey;
             });
@@ -3623,6 +3623,9 @@
                     const itemClass = normalizeClassName(item.classGrade).replace(/^class\s+/, '');
                     const classMatches = itemClass === studentClass;
                     if (!classMatches) return false;
+                    const itemSection = normalizeLoose(item.section || '');
+                    const studentSection = normalizeLoose(student.section || '');
+                    if (itemSection && studentSection && itemSection !== studentSection) return false;
                     const itemCampus = normalizeLoose(item.campusName || item.branchName || item.campus || '');
                     return !itemCampus || !studentCampus || itemCampus === studentCampus ||
                         itemCampus.includes(studentCampus) || studentCampus.includes(itemCampus);
@@ -3633,12 +3636,13 @@
         function groupPortalDiaryItems(items = []) {
             const groups = new Map();
             items.forEach((item) => {
-                const key = `${item.campusName || '-'}|${item.classGrade || '-'}|${item.date || '-'}`;
+                const key = `${item.campusName || '-'}|${item.classGrade || '-'}|${item.date || '-'}|${item.section || 'General'}`;
                 if (!groups.has(key)) {
                     groups.set(key, {
                         key,
                         campusName: item.campusName || '',
                         classGrade: item.classGrade || '-',
+                        section: item.section || 'General',
                         date: item.date || '-',
                         items: []
                     });
@@ -3664,12 +3668,13 @@
             list.innerHTML = groups.map((group) => `
                 <article class="portal-content-card">
                     <h4>${escapeHtml(group.classGrade)} Class Diary</h4>
-                    <div class="portal-content-meta">${escapeHtml(group.date)}${group.campusName ? ` - ${escapeHtml(group.campusName)}` : ''} - ${group.items.length} subject${group.items.length === 1 ? '' : 's'}</div>
+                    <div class="portal-content-meta">${escapeHtml(group.date)}${group.campusName ? ` - ${escapeHtml(group.campusName)}` : ''} - Section ${escapeHtml(group.section)}</div>
                     <div class="portal-diary-subjects">
                         ${group.items.map((item) => `
                             <div class="portal-diary-subject">
-                                <strong>${escapeHtml(item.title || 'Subject')}</strong>
-                                <p>${escapeHtml(item.details || '-')}</p>
+                                <strong>${escapeHtml(item.title || 'Class Diary')}</strong>
+                                ${item.file?.dataUrl ? `<img src="${item.file.dataUrl}" alt="Class diary" style="display:block;max-width:100%;max-height:620px;object-fit:contain;margin:.65rem auto;border:1px solid #d9ece9;border-radius:8px;">` : ''}
+                                ${item.details ? `<p>${escapeHtml(item.details)}</p>` : ''}
                             </div>
                         `).join('')}
                     </div>

@@ -28,6 +28,7 @@
 
         #studentDiaryForm #studentDiaryCampus,
         #studentDiaryForm #studentDiaryClass,
+        #studentDiaryForm #studentDiarySection,
         #studentDiaryForm #studentDiaryDate {
             min-height: 37px;
             height: 37px;
@@ -190,17 +191,18 @@
         </aside>
         <main class="main-content">
             <a class="back-link" href="student_scheduling.html"><i data-lucide="arrow-left"></i> Back to Student Scheduling</a>
-            <header class="header"><div><h1>Class Diary</h1><p style="color:var(--text-secondary); margin-top:.3rem;">Select class and date, then add subject-wise diary for the student portal.</p></div></header>
+            <header class="header"><div><h1>Class Diary</h1><p style="color:var(--text-secondary); margin-top:.3rem;">Select campus, class, section, and date, then upload a diary image for the student portal.</p></div></header>
             <section class="schedule-panel">
                 <form id="studentDiaryForm">
                     <input type="hidden" id="studentDiaryId">
                     <div class="schedule-grid">
                         <div><label>Campus</label><select id="studentDiaryCampus" required></select></div>
-                        <div><label>Diary Date</label><input type="date" id="studentDiaryDate" required></div>
                         <div><label>Class</label><select id="studentDiaryClass" required></select></div>
-                        <button type="button" class="btn btn-primary" id="openDiaryBuilderBtn"><i data-lucide="book-plus"></i> Add Subject Diary</button>
+                        <div><label>Section</label><select id="studentDiarySection" required><option value="">Select Section</option><option>A</option><option>B</option><option>C</option><option>D</option><option>General</option></select></div>
+                        <div><label>Diary Date</label><input type="date" id="studentDiaryDate" required></div>
+                        <button type="button" class="btn btn-primary" id="openDiaryBuilderBtn"><i data-lucide="image-plus"></i> Add Class Diary</button>
                     </div>
-                    <p class="diary-builder-note">After selecting campus, date, and class, the diary popup will open. Add one or more subjects and save them together.</p>
+                    <p class="diary-builder-note">Select campus, class, section, and date, then upload the diary image.</p>
                 </form>
             </section>
             <section class="schedule-panel"><h3 style="margin-bottom:1rem;">Saved Diaries</h3><div id="studentDiaryList"></div></section>
@@ -211,25 +213,21 @@
         <div class="diary-modal" role="dialog" aria-modal="true" aria-labelledby="diaryBuilderTitle">
             <div class="diary-modal-header">
                 <div>
-                    <h3 id="diaryBuilderTitle">Subject Wise Diary</h3>
+                    <h3 id="diaryBuilderTitle">Upload Class Diary</h3>
                     <p id="diaryBuilderMeta" style="margin:.3rem 0 0; color:var(--text-secondary);"></p>
                 </div>
                 <button type="button" class="modal-icon-btn" id="closeDiaryBuilderBtn" aria-label="Close diary popup"><i data-lucide="x"></i></button>
             </div>
             <div class="diary-modal-body schedule-panel" style="margin:0; border:0; box-shadow:none; padding:var(--app-field-panel-padding);">
-                <div class="diary-subject-form">
-                    <div>
-                        <label>Subject</label>
-                        <input type="text" id="diarySubjectInput" placeholder="e.g. English">
-                    </div>
-                    <div>
-                        <label>Diary / Homework</label>
-                        <textarea id="diaryDetailsInput" class="schedule-textarea" placeholder="Write homework, class diary, or instructions"></textarea>
-                    </div>
-                    <button type="button" class="btn btn-secondary" id="addDiarySubjectBtn"><i data-lucide="plus"></i> Add</button>
+                <div class="input-group">
+                    <label for="diaryImageInput">Diary Image</label>
+                    <input type="file" id="diaryImageInput" accept="image/*">
+                    <img id="diaryImagePreview" alt="Diary preview" style="display:none;max-width:100%;max-height:360px;margin-top:.75rem;border:1px solid #d9ece9;border-radius:10px;object-fit:contain;">
                 </div>
-                <div id="diaryDraftList" class="diary-subject-list"></div>
-                <div id="diaryDraftEmpty" class="empty-note">No subject diary added yet.</div>
+                <div class="input-group" style="margin-top:1rem;">
+                    <label for="diaryDetailsInput">Note (optional)</label>
+                    <textarea id="diaryDetailsInput" class="schedule-textarea" placeholder="Add an optional note for students"></textarea>
+                </div>
             </div>
             <div class="diary-modal-footer">
                 <button type="button" class="btn btn-secondary" id="cancelDiaryBuilderBtn">Cancel</button>
@@ -240,7 +238,7 @@
 
     <div id="successModal" class="success-overlay"><div class="success-modal"><div class="success-icon-wrap"><i data-lucide="check-circle"></i></div><h2 id="successTitle">Success!</h2><p id="successMessage" style="color:var(--text-secondary); margin:1rem 0 2rem;"></p><button class="btn btn-primary" style="width:100%;" onclick="closeSuccessModal()">Great!</button></div></div>
     <script src="auth.js?v=20260520-sidebar-requested-order"></script>
-    <script src="script.js?v=20260520-sidebar-classes-restore"></script>
+    <script src="script.js?v=20261201-image-diary"></script>
     <script>
         const STUDENT_DIARY_KEY = 'eduCore_student_diaries';
         let diaryDrafts = [];
@@ -322,36 +320,52 @@
         }
 
         function getDiarySelectionKey() {
-            return `${studentDiaryCampus.value || ''}|${studentDiaryDate.value || ''}|${studentDiaryClass.value || ''}`;
+            return `${studentDiaryCampus.value || ''}|${studentDiaryDate.value || ''}|${studentDiaryClass.value || ''}|${studentDiarySection.value || ''}`;
+        }
+
+        async function encodeDiaryImage(file) {
+            if (!file) return null;
+            if (!file.type.startsWith('image/')) throw new Error('Please choose an image file.');
+            if (file.size > 12 * 1024 * 1024) throw new Error('Image must be smaller than 12 MB.');
+            const source = await readFileAsDataUrl(file);
+            const image = new Image();
+            image.src = source;
+            await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('Image could not be opened.')); });
+            const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+            return { name: file.name || 'class-diary.jpg', type: 'image/jpeg', dataUrl: canvas.toDataURL('image/jpeg', 0.84) };
+        }
+
+        function renderDiaryImagePreview(file = null) {
+            const preview = document.getElementById('diaryImagePreview');
+            const dataUrl = file?.dataUrl || '';
+            if (!preview) return;
+            preview.src = dataUrl;
+            preview.style.display = dataUrl ? 'block' : 'none';
         }
 
         function renderDrafts() {
-            diaryDraftEmpty.style.display = diaryDrafts.length ? 'none' : 'block';
-            diaryDraftList.innerHTML = diaryDrafts.map((item, index) => `
-                <article class="diary-subject-card">
-                    <div class="schedule-section-title" style="margin-bottom:.4rem;">
-                        <strong>${esc(item.title)}</strong>
-                        <button type="button" class="schedule-action-btn delete" onclick="removeDiaryDraft(${index})"><i data-lucide="trash-2" width="14"></i> Remove</button>
-                    </div>
-                    <p>${esc(item.details)}</p>
-                </article>
-            `).join('');
-            if (window.lucide) window.lucide.createIcons();
+            const item = diaryDrafts[0] || {};
+            document.getElementById('diaryDetailsInput').value = item.details || '';
+            renderDiaryImagePreview(item.file);
         }
 
         function openDiaryBuilder(force = false) {
-            if (!studentDiaryCampus.value || !studentDiaryDate.value || !studentDiaryClass.value) {
-                showAppAlert('Please select campus, diary date, and class first.', 'Missing Diary Info');
+            if (!studentDiaryCampus.value || !studentDiaryDate.value || !studentDiaryClass.value || !studentDiarySection.value) {
+                showAppAlert('Please select campus, class, section, and diary date first.', 'Missing Diary Info');
                 return;
             }
             const key = getDiarySelectionKey();
             if (!force && lastAutoOpenedKey === key) return;
             lastAutoOpenedKey = key;
-            diaryBuilderMeta.textContent = `${studentDiaryCampus.value} - ${studentDiaryDate.value} - ${studentDiaryClass.value}`;
+            diaryBuilderMeta.textContent = `${studentDiaryCampus.value} - ${studentDiaryClass.value} - ${studentDiarySection.value} - ${studentDiaryDate.value}`;
             diaryBuilderModal.classList.add('active');
             diaryBuilderModal.setAttribute('aria-hidden', 'false');
             renderDrafts();
-            diarySubjectInput.focus();
+            document.getElementById('diaryImageInput').focus();
         }
 
         function closeDiaryBuilder() {
@@ -360,53 +374,36 @@
         }
 
         function maybeAutoOpenBuilder() {
-            if (studentDiaryCampus.value && studentDiaryDate.value && studentDiaryClass.value && !diaryEditId) openDiaryBuilder(false);
-        }
-
-        function addDiaryDraft() {
-            const title = diarySubjectInput.value.trim();
-            const details = diaryDetailsInput.value.trim();
-            if (!title || !details) {
-                showAppAlert('Subject and diary details are required.', 'Missing Subject Diary');
-                return;
-            }
-            diaryDrafts.push({ title, details });
-            diarySubjectInput.value = '';
-            diaryDetailsInput.value = '';
-            renderDrafts();
-            diarySubjectInput.focus();
-        }
-
-        function removeDiaryDraft(index) {
-            diaryDrafts.splice(index, 1);
-            renderDrafts();
+            if (studentDiaryCampus.value && studentDiaryDate.value && studentDiaryClass.value && studentDiarySection.value && !diaryEditId) openDiaryBuilder(false);
         }
 
         function render() {
             const diaries = data(STUDENT_DIARY_KEY).sort((a, b) => `${b.date || ''}${b.updatedAt || ''}`.localeCompare(`${a.date || ''}${a.updatedAt || ''}`));
             if (!diaries.length) { studentDiaryList.innerHTML = '<div class="empty-note">No class diary added yet.</div>'; return; }
             const groups = groupDiaries(diaries);
-            studentDiaryList.innerHTML = `<table class="schedule-table"><thead><tr><th>Campus</th><th>Date</th><th>Class</th><th>Subjects</th><th>Action</th></tr></thead><tbody>${groups.map((group) => `
+            studentDiaryList.innerHTML = `<table class="schedule-table"><thead><tr><th>Campus</th><th>Date</th><th>Class</th><th>Section</th><th>Diaries</th><th>Action</th></tr></thead><tbody>${groups.map((group) => `
                 <tr class="diary-group-row" onclick="toggleDiaryGroup('${group.key}')">
                     <td><span class="diary-group-title"><i data-lucide="chevron-down" width="16"></i>${esc(group.campusName)}</span></td>
                     <td>${esc(group.date)}</td>
                     <td>${esc(group.classGrade)}</td>
-                    <td>${group.items.length} subject${group.items.length === 1 ? '' : 's'}</td>
+                    <td>${esc(group.section || 'General')}</td>
+                    <td>${group.items.length}</td>
                     <td><button type="button" class="schedule-action-btn edit" onclick="event.stopPropagation(); toggleDiaryGroup('${group.key}')"><i data-lucide="book-open" width="14"></i> Open</button></td>
                 </tr>
                 <tr class="diary-detail-row" id="${group.key}">
-                    <td colspan="5">
+                    <td colspan="6">
                         <div class="diary-detail-wrap">
                             ${group.items.map((item) => `
                                 <article class="diary-subject-card">
                                     <div class="schedule-section-title" style="margin-bottom:.4rem;">
-                                        <strong>${esc(item.title)}</strong>
+                                        <strong>${esc(item.title || 'Class Diary')}</strong>
                                         <div class="schedule-actions">
                                             <button class="schedule-action-btn edit" onclick="editDiary('${item.id}')"><i data-lucide="edit-2" width="14"></i> Edit</button>
                                             <button class="schedule-action-btn delete" onclick="deleteDiary('${item.id}')"><i data-lucide="trash-2" width="14"></i> Delete</button>
                                         </div>
                                     </div>
-                                    <p>${esc(item.details)}</p>
+                                    ${item.file?.dataUrl ? `<img src="${item.file.dataUrl}" alt="Class diary" style="display:block;max-width:min(100%,760px);max-height:520px;object-fit:contain;margin:.5rem 0;border:1px solid #d9ece9;border-radius:8px;">` : ''}
+                                    ${item.details ? `<p>${esc(item.details)}</p>` : ''}
                                 </article>
                             `).join('')}
                         </div>
@@ -420,10 +417,11 @@
             const item = data(STUDENT_DIARY_KEY).find((entry) => entry.id === id);
             if (!item) return;
             diaryEditId = item.id;
-            diaryDrafts = [{ title: item.title || '', details: item.details || '' }];
+            diaryDrafts = [{ title: item.title || 'Class Diary', details: item.details || '', file: item.file || null }];
             studentDiaryId.value = item.id;
             studentDiaryCampus.value = item.campusName || item.branchName || '';
             studentDiaryClass.value = item.classGrade || '';
+            studentDiarySection.value = item.section || 'General';
             studentDiaryDate.value = item.date || '';
             openDiaryBuilder(true);
         }
@@ -439,12 +437,13 @@
         function groupDiaries(diaries) {
             const groups = new Map();
             diaries.forEach((item) => {
-                const key = `${item.campusName || '-'}|${item.date || '-'}|${item.classGrade || '-'}`;
+                const key = `${item.campusName || '-'}|${item.date || '-'}|${item.classGrade || '-'}|${item.section || 'General'}`;
                 if (!groups.has(key)) {
                     groups.set(key, {
                         key: `DIARY-GROUP-${groups.size}`,
                         campusName: item.campusName || '-',
                         classGrade: item.classGrade || '-',
+                        section: item.section || 'General',
                         date: item.date || '-',
                         items: []
                     });
@@ -460,74 +459,67 @@
         }
 
         async function saveDiaryDrafts() {
-            if (!studentDiaryCampus.value || !studentDiaryDate.value || !studentDiaryClass.value) {
-                showAppAlert('Please select campus, diary date, and class first.', 'Missing Diary Info');
+            if (!studentDiaryCampus.value || !studentDiaryDate.value || !studentDiaryClass.value || !studentDiarySection.value) {
+                showAppAlert('Please select campus, class, section, and diary date first.', 'Missing Diary Info');
                 return;
             }
-            if (!diaryDrafts.length) {
-                showAppAlert('Please add at least one subject diary.', 'Missing Subject Diary');
+            const selectedFile = document.getElementById('diaryImageInput').files?.[0];
+            const previousItem = diaryEditId ? data(STUDENT_DIARY_KEY).find((entry) => entry.id === diaryEditId) : null;
+            if (!selectedFile && !previousItem?.file?.dataUrl) {
+                showAppAlert('Please upload a diary image.', 'Diary Image Required');
                 return;
             }
-
             const now = new Date().toISOString();
             const items = data(STUDENT_DIARY_KEY);
-            const changedItems = [];
-            if (diaryEditId) {
-                const index = items.findIndex((entry) => entry.id === diaryEditId);
-                if (index >= 0) {
-                    items[index] = {
-                        ...items[index],
-                        campusName: studentDiaryCampus.value,
-                        classGrade: studentDiaryClass.value,
-                        date: studentDiaryDate.value,
-                        title: diaryDrafts[0].title,
-                        details: diaryDrafts[0].details,
-                        file: null,
-                        updatedAt: now
-                    };
-                    changedItems.push(items[index]);
-                }
-            } else {
-                diaryDrafts.forEach((entry, index) => {
-                    const item = {
-                        id: `DIARY-${Date.now()}-${index}`,
-                        campusName: studentDiaryCampus.value,
-                        classGrade: studentDiaryClass.value,
-                        date: studentDiaryDate.value,
-                        title: entry.title,
-                        details: entry.details,
-                        file: null,
-                        createdAt: now,
-                        updatedAt: now
-                    };
-                    items.push(item);
-                    changedItems.push(item);
-                });
-            }
+            let file = previousItem?.file || null;
+            try { if (selectedFile) file = await encodeDiaryImage(selectedFile); }
+            catch (error) { showAppAlert(error.message || 'Image could not be prepared.', 'Upload Failed'); return; }
+            const item = {
+                ...(previousItem || {}),
+                id: diaryEditId || `DIARY-${Date.now()}`,
+                campusName: studentDiaryCampus.value,
+                classGrade: studentDiaryClass.value,
+                section: studentDiarySection.value,
+                date: studentDiaryDate.value,
+                title: 'Class Diary',
+                details: document.getElementById('diaryDetailsInput').value.trim(),
+                file,
+                createdAt: previousItem?.createdAt || now,
+                updatedAt: now
+            };
+            const index = items.findIndex((entry) => String(entry.id) === String(item.id));
+            if (index >= 0) items[index] = item;
+            else items.push(item);
 
-            if (!save(STUDENT_DIARY_KEY, items)) return;
             try {
-                await saveDiariesToApi(changedItems);
+                await saveDiariesToApi([item]);
             } catch (error) {
-                showAppAlert(`Diary saved locally, but API sync failed: ${error.message}`, 'API Sync Failed');
+                showAppAlert(`Diary was not uploaded to the server: ${error.message}`, 'Upload Failed');
+                return;
             }
             diaryDrafts = [];
             diaryEditId = '';
             studentDiaryId.value = '';
             studentDiaryForm.reset();
+            document.getElementById('diaryImageInput').value = '';
             closeDiaryBuilder();
             render();
-            showSuccessModal('Diary Saved!', 'Subject-wise class diary is visible in student portal.');
+            renderDiaryImagePreview(null);
+            showSuccessModal('Diary Uploaded!', 'Class diary image is saved and visible in the student portal.');
         }
 
         openDiaryBuilderBtn.addEventListener('click', () => openDiaryBuilder(true));
-        addDiarySubjectBtn.addEventListener('click', addDiaryDraft);
         saveDiaryBuilderBtn.addEventListener('click', saveDiaryDrafts);
         closeDiaryBuilderBtn.addEventListener('click', closeDiaryBuilder);
         cancelDiaryBuilderBtn.addEventListener('click', closeDiaryBuilder);
         studentDiaryCampus.addEventListener('change', maybeAutoOpenBuilder);
         studentDiaryDate.addEventListener('change', maybeAutoOpenBuilder);
         studentDiaryClass.addEventListener('change', maybeAutoOpenBuilder);
+        studentDiarySection.addEventListener('change', maybeAutoOpenBuilder);
+        document.getElementById('diaryImageInput').addEventListener('change', async (event) => {
+            try { renderDiaryImagePreview(await encodeDiaryImage(event.target.files?.[0])); }
+            catch (error) { event.target.value = ''; showAppAlert(error.message || 'Image could not be opened.', 'Upload Failed'); }
+        });
         diaryBuilderModal.addEventListener('click', (event) => {
             if (event.target === diaryBuilderModal) closeDiaryBuilder();
         });

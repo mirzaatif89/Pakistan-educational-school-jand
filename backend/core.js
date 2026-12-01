@@ -1070,6 +1070,7 @@ function normalizeStudentDiary(raw = {}) {
         id: String(raw.id || `DIARY-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
         campusName: String(raw.campusName || '').trim(),
         classGrade: String(raw.classGrade || '').trim(),
+        section: String(raw.section || 'General').trim(),
         date: String(raw.date || '').trim(),
         title: String(raw.title || '').trim(),
         details: String(raw.details || '').trim(),
@@ -1230,7 +1231,10 @@ function contentMatchesStudent(item = {}, student = {}) {
 
     const itemCampus = normalizeCampusKey(item.campusName || item.branchName || item.campus);
     const studentCampus = normalizeCampusKey(student.campusName || student.branchName || student.campus);
-    return !itemCampus || !studentCampus || itemCampus === studentCampus;
+    const itemSection = normalizeCampusKey(item.section || '');
+    const studentSection = normalizeCampusKey(student.section || '');
+    const sectionMatches = !itemSection || !studentSection || itemSection === studentSection;
+    return sectionMatches && (!itemCampus || !studentCampus || itemCampus === studentCampus);
 }
 
 function readOnlineAdmissions() {
@@ -1513,9 +1517,9 @@ app.get('/api/student-diaries', (req, res) => {
 
 app.post('/api/student-diaries', (req, res) => {
     const incoming = Array.isArray(req.body?.items) ? req.body.items : [req.body].filter(Boolean);
-    const records = incoming.map(normalizeStudentDiary).filter((item) => item.campusName && item.classGrade && item.date && item.title && item.details);
+    const records = incoming.map(normalizeStudentDiary).filter((item) => item.campusName && item.classGrade && item.section && item.date && item.title && (item.details || item.file?.dataUrl));
     if (!records.length) {
-        return res.status(400).json({ success: false, message: 'Campus, class, date, subject, and diary details are required.' });
+        return res.status(400).json({ success: false, message: 'Campus, class, section, date, and diary image or note are required.' });
     }
     const existing = readJsonArrayFile(STUDENT_DIARIES_FILE, normalizeStudentDiary);
     const ids = new Set(records.map((item) => String(item.id)));
@@ -2697,7 +2701,7 @@ app.get('/api/student-portal/content', authenticateToken, async (req, res) => {
 
     try {
         const student = await sequelize.models.Student.findByPk(req.user.id, {
-            attributes: ['id', 'studentCode', 'fullName', 'campusName', 'classGrade']
+            attributes: ['id', 'studentCode', 'fullName', 'campusName', 'classGrade', 'section']
         });
         if (!student) return res.status(404).json({ success: false, message: 'Student record not found.' });
 
@@ -4241,7 +4245,11 @@ function defineStudentModel(db) {
         fatherName: DataTypes.STRING,
         dob: DataTypes.STRING,
         admissionDate: DataTypes.STRING,
+        admissionNo: DataTypes.STRING,
+        anyDisease: DataTypes.STRING,
+        diseaseDetails: DataTypes.TEXT,
         classGrade: DataTypes.STRING,
+        section: DataTypes.STRING,
         campusName: DataTypes.STRING,
         gender: DataTypes.STRING,
         parentPhone: DataTypes.STRING,
@@ -4704,7 +4712,11 @@ async function ensureLegacySchema() {
         fatherName: { type: DataTypes.STRING, allowNull: true },
         dob: { type: DataTypes.STRING, allowNull: true },
         admissionDate: { type: DataTypes.STRING, allowNull: true },
+        admissionNo: { type: DataTypes.STRING, allowNull: true },
+        anyDisease: { type: DataTypes.STRING, allowNull: true },
+        diseaseDetails: { type: DataTypes.TEXT, allowNull: true },
         classGrade: { type: DataTypes.STRING, allowNull: true },
+        section: { type: DataTypes.STRING, allowNull: true },
         campusName: { type: DataTypes.STRING, allowNull: true },
         gender: { type: DataTypes.STRING, allowNull: true },
         parentPhone: { type: DataTypes.STRING, allowNull: true },

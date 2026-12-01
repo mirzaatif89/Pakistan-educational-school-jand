@@ -8,6 +8,7 @@ function normalizeItem(raw = {}) {
         id: String(raw.id || `DIARY-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
         campusName: String(raw.campusName || '').trim(),
         classGrade: String(raw.classGrade || '').trim(),
+        section: String(raw.section || 'General').trim(),
         date: String(raw.date || '').trim(),
         title: String(raw.title || '').trim(),
         details: String(raw.details || '').trim(),
@@ -41,9 +42,9 @@ module.exports = createHandler({
     },
     POST: async ({ res, db, body }) => {
         const incoming = Array.isArray(body?.items) ? body.items : [body].filter(Boolean);
-        const records = incoming.map(normalizeItem).filter((item) => item.campusName && item.classGrade && item.date && item.title && item.details);
+        const records = incoming.map(normalizeItem).filter((item) => item.campusName && item.classGrade && item.section && item.date && item.title && (item.details || item.file?.dataUrl));
         if (!records.length) {
-            sendJson(res, 400, { success: false, message: 'Campus, class, date, subject, and diary details are required.' });
+            sendJson(res, 400, { success: false, message: 'Campus, class, section, date, and diary image or note are required.' });
             return;
         }
         const existing = await readItems(db);

@@ -1233,8 +1233,11 @@
                             <option value="Final">Final</option>
                         </select>
                     </div>
-                    <button class="btn btn-outline student-print-btn" type="button" onclick="printStudentsList()">
+                    <button class="btn btn-outline student-print-btn" id="studentPrintBtn" type="button" onclick="printStudentsList()">
                         <i data-lucide="printer"></i> Print Students
+                    </button>
+                    <button class="btn btn-outline student-print-btn" id="printClassExamReportsBtn" type="button" onclick="printClassExamReports()" style="display:none">
+                        <i data-lucide="printer"></i> Print Class Reports
                     </button>
                 </div>
                 <button class="btn btn-primary" onclick="toggleStudentForm()">
@@ -1286,10 +1289,20 @@
                             <input type="date" id="admissionDate">
                         </div>
                         <div class="input-group">
+                            <label>Admission No.</label>
+                            <input type="text" id="admissionNo" placeholder="Admission number">
+                        </div>
+                        <div class="input-group">
                             <label>Class</label>
                             <select id="classGrade" required
                                 style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: #f8fafc;">
                                 <option value="">Select Class</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Section</label>
+                            <select id="studentSection">
+                                <option value="General">General</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
                             </select>
                         </div>
                         <div class="input-group">
@@ -1358,6 +1371,17 @@
                         <div class="input-group">
                             <label>Form B No</label>
                             <input type="text" id="formB">
+                        </div>
+                        <div class="input-group">
+                            <label>Any Disease?</label>
+                            <select id="studentAnyDisease" onchange="toggleStudentDiseaseDetails()">
+                                <option value="No">No</option>
+                                <option value="Yes">Yes</option>
+                            </select>
+                        </div>
+                        <div class="input-group" id="studentDiseaseDetailsGroup" style="display: none;">
+                            <label>Disease Details</label>
+                            <input type="text" id="studentDiseaseDetails" placeholder="Enter disease or health details">
                         </div>
                         <div class="input-group">
                             <label>Fingerprint</label>
@@ -1510,8 +1534,12 @@
                 <div class="student-view-item"><strong>Roll No</strong><span id="viewStudentRollNo">-</span></div>
                 <div class="student-view-item"><strong>Name</strong><span id="viewStudentName">-</span></div>
                 <div class="student-view-item"><strong>Father Name</strong><span id="viewStudentFatherName">-</span></div>
+                <div class="student-view-item"><strong>Admission No.</strong><span id="viewStudentAdmissionNo">-</span></div>
+                <div class="student-view-item"><strong>Any Disease?</strong><span id="viewStudentAnyDisease">-</span></div>
+                <div class="student-view-item"><strong>Disease Details</strong><span id="viewStudentDiseaseDetails">-</span></div>
                 <div class="student-view-item"><strong>Date of Birth</strong><span id="viewStudentDob">-</span></div>
                 <div class="student-view-item"><strong>Class</strong><span id="viewStudentClass">-</span></div>
+                <div class="student-view-item"><strong>Section</strong><span id="viewStudentSection">-</span></div>
                 <div class="student-view-item"><strong>Campus</strong><span id="viewStudentCampus">-</span></div>
                 <div class="student-view-item"><strong>Gender</strong><span id="viewStudentGender">-</span></div>
                 <div class="student-view-item"><strong>Status</strong><span id="viewStudentStatus">-</span></div>
@@ -1530,7 +1558,7 @@
     </div>
 
     <script src="auth.js?v=20260520-sidebar-requested-order"></script>
-    <script src="script.js?v=20260716-non-digital-students"></script>
+    <script src="script.js?v=20261201-admission-health-class-exam-print"></script>
     <script>
         window.togglePasswordVisibility = window.togglePasswordVisibility || function (targetId, toggleBtn) {
             const input = document.getElementById(targetId);

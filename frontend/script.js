@@ -993,6 +993,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const quickLabel = document.getElementById('studentQuickFilterLabel');
             if (quickLabel) quickLabel.textContent = 'Class Filter';
+            const studentPrintBtn = document.getElementById('studentPrintBtn');
+            const classReportPrintBtn = document.getElementById('printClassExamReportsBtn');
+            if (studentPrintBtn) studentPrintBtn.style.display = examView ? 'none' : '';
+            if (classReportPrintBtn) classReportPrintBtn.style.display = examView ? '' : 'none';
             if (statusView && studentExamReportRecords === null) loadStudentExamReportRecords();
             renderStudents();
         };
@@ -1456,6 +1460,10 @@ function mergeStudentRecords(incomingStudents, options = {}) {
             studentCode,
             profileImage: student.profileImage || localStudent.profileImage || '',
             admissionDate: student.admissionDate || localStudent.admissionDate || '',
+            admissionNo: student.admissionNo || localStudent.admissionNo || '',
+            anyDisease: student.anyDisease || localStudent.anyDisease || 'No',
+            diseaseDetails: student.diseaseDetails || localStudent.diseaseDetails || '',
+            section: student.section || localStudent.section || 'General',
             gender: student.gender || localStudent.gender || '',
             campusName: student.campusName || localStudent.campusName || '',
             familyId: student.familyId || localStudent.familyId || '',
@@ -5172,6 +5180,13 @@ function toggleStudentForm(editMode = false) {
             if (studentCodeField) updateStudentCodeForSelectedCampus(true);
             const admissionDateField = document.getElementById('admissionDate');
             if (admissionDateField) admissionDateField.value = new Date().toISOString().split('T')[0];
+            const admissionNoField = document.getElementById('admissionNo');
+            if (admissionNoField) admissionNoField.value = '';
+            const anyDiseaseField = document.getElementById('studentAnyDisease');
+            if (anyDiseaseField) anyDiseaseField.value = 'No';
+            const diseaseDetailsField = document.getElementById('studentDiseaseDetails');
+            if (diseaseDetailsField) diseaseDetailsField.value = '';
+            toggleStudentDiseaseDetails();
             if (document.getElementById('feeFrequency')) document.getElementById('feeFrequency').value = 'Monthly';
             if (document.getElementById('remainingAmount')) document.getElementById('remainingAmount').value = '0';
             if (document.getElementById('studentNonDigital')) document.getElementById('studentNonDigital').checked = false;
@@ -5771,6 +5786,15 @@ function normalizeDateInputValue(value) {
     return parsed.toISOString().split('T')[0];
 }
 
+function toggleStudentDiseaseDetails() {
+    const diseaseField = document.getElementById('studentAnyDisease');
+    const detailsGroup = document.getElementById('studentDiseaseDetailsGroup');
+    const detailsField = document.getElementById('studentDiseaseDetails');
+    const hasDisease = diseaseField?.value === 'Yes';
+    if (detailsGroup) detailsGroup.style.display = hasDisease ? '' : 'none';
+    if (!hasDisease && detailsField) detailsField.value = '';
+}
+
 async function handleStudentFormSubmit(e) {
     e.preventDefault();
     const idField = document.getElementById('studentId');
@@ -5902,7 +5926,11 @@ async function handleStudentFormSubmit(e) {
         fatherName: fatherNameInput,
         dob: document.getElementById('studentDob').value,
         admissionDate: document.getElementById('admissionDate') ? document.getElementById('admissionDate').value : (existingStudent?.admissionDate || ''),
+        admissionNo: document.getElementById('admissionNo')?.value.trim() || '',
+        anyDisease: document.getElementById('studentAnyDisease')?.value || 'No',
+        diseaseDetails: document.getElementById('studentAnyDisease')?.value === 'Yes' ? (document.getElementById('studentDiseaseDetails')?.value.trim() || '') : '',
         classGrade: selectedClassGrade,
+        section: document.getElementById('studentSection')?.value || 'General',
         campusName: document.getElementById('campusName').value,
         parentPhone,
         nonDigital,
@@ -6312,8 +6340,12 @@ function viewStudent(student) {
         viewStudentRollNo: student.rollNo || '-',
         viewStudentName: student.fullName || '-',
         viewStudentFatherName: student.fatherName || '-',
+        viewStudentAdmissionNo: student.admissionNo || '-',
+        viewStudentAnyDisease: student.anyDisease || 'No',
+        viewStudentDiseaseDetails: student.diseaseDetails || '-',
         viewStudentDob: formatDateForDisplay(student.dob),
         viewStudentClass: student.classGrade || '-',
+        viewStudentSection: student.section || 'General',
         viewStudentCampus: student.campusName || '-',
         viewStudentGender: student.gender || '-',
         viewStudentStatus: isStudentTerminated(student) ? 'Terminated' : (student.feesStatus || 'Pending'),
@@ -6895,6 +6927,53 @@ async function loadStudentExamReportRecords() {
     if (['#status', '#weekly'].includes(window.location.hash)) renderStudents();
 }
 
+function printClassExamReports() {
+    if (!Array.isArray(studentExamReportRecords)) {
+        loadStudentExamReportRecords().then(() => printClassExamReports());
+        return;
+    }
+    const escape = (value) => String(value ?? '-').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    const year = String(document.getElementById('examReportYear')?.value || '');
+    const examType = normalizeSchoolExamType(document.getElementById('examReportType')?.value || 'Mid Term');
+    const allStudents = getArrayData(STORAGE_KEY_STUDENTS);
+    const students = [...document.querySelectorAll('#studentTableBody tr[data-student-id]')]
+        .map((row) => allStudents.find((student) => String(student.id || '') === row.dataset.studentId))
+        .filter(Boolean);
+    if (!students.length) {
+        showAppAlert('No student exam reports are visible for this class and exam selection.', 'No Class Reports');
+        return;
+    }
+    const normalizeName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const filteredRecords = studentExamReportRecords.filter((record) => record.skill === '__subject_marks__').filter((record) => {
+        const recordYear = String(record.examYear || record.session || String(record.performanceDate || '').slice(0, 4));
+        return (!year || recordYear === year) && normalizeSchoolExamType(record.examType || record.examName) === examType;
+    });
+    if (new Set(students.map((student) => String(student.classGrade || '').trim().toLowerCase())).size > 1) {
+        showAppAlert('Please select one class at a time for printing.', 'Select One Class');
+        return;
+    }
+    const recordsForStudent = (student) => filteredRecords.filter((record) =>
+        String(record.studentId || '') === String(student.id || '') ||
+        (normalizeName(record.studentName) && normalizeName(record.studentName) === normalizeName(student.fullName))
+    );
+    const subjectNames = [...new Set(students.flatMap((student) => recordsForStudent(student).map((record) => String(record.subject || '').trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
+    const branding = getBrandingSettings();
+    const rows = students.map((student) => {
+        const records = recordsForStudent(student);
+        const bySubject = new Map(records.map((record) => [String(record.subject || '').trim(), record]));
+        const totalObtained = records.reduce((sum, record) => sum + (Number(record.obtainedMarks) || 0), 0);
+        const totalMarks = records.reduce((sum, record) => sum + (Number(record.totalMarks) || 0), 0);
+        return `<tr><td>${escape(student.rollNo || student.studentCode || '-')}</td><td>${escape(student.fullName || '-')}</td>${subjectNames.map((subject) => { const record = bySubject.get(subject); return `<td>${record ? `${escape(record.obtainedMarks)} / ${escape(record.totalMarks)}` : '-'}</td>`; }).join('')}<td>${totalMarks}</td><td>${totalObtained}</td><td>${totalMarks ? `${Math.round(totalObtained / totalMarks * 100)}%` : '-'}</td></tr>`;
+    }).join('');
+    const printable = window.open('', '_blank');
+    if (!printable) {
+        showAppAlert('Please allow pop-ups to print the class report.', 'Print Blocked');
+        return;
+    }
+    printable.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Class Exam Report</title><style>body{font:12px Arial,sans-serif;color:#142033}h1,h2,p{text-align:center;margin:5px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #778391;padding:7px;text-align:left}th{background:#e8eef1}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:8mm}@media print{.print-btn{display:none}}</style></head><body><h1>${escape(branding.schoolName || branding.schoolTitle || 'PESS JAND')}</h1><h2>Class Examination Report</h2><p>${escape(students[0]?.classGrade || '-')} | ${escape(year || 'All years')} | ${escape(examType)}</p><table><thead><tr><th>Roll No.</th><th>Student Name</th>${subjectNames.map((subject) => `<th>${escape(subject)}<br><small>Obtained / Total</small></th>`).join('')}<th>Total Marks</th><th>Obtained Marks</th><th>Percentage</th></tr></thead><tbody>${rows}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);
+    printable.document.close();
+}
+
 function openStudentPerformanceReportFromEncoded(encodedPayload) {
     let student = {};
     try { student = JSON.parse(decodeURIComponent(encodedPayload || '')) || {}; } catch (_) {}
@@ -7083,6 +7162,7 @@ function renderStudents(term = '') {
                 : (['paid', 'zero fee student'].includes(normalizedFeeStatus) ? 'status-paid' : (normalizedFeeStatus === 'late' ? 'status-failed' : 'status-pending'));
             const encodedStudent = encodeURIComponent(JSON.stringify(s));
             const tr = document.createElement('tr');
+            tr.dataset.studentId = String(s.id || '');
             tr.innerHTML = `
                 <td><b>${s.studentCode || '-'}</b></td>
                 <td><b>${s.rollNo}</b></td>
@@ -7999,11 +8079,16 @@ function editStudent(s) {
     toggleStudentForm(true);
     document.getElementById('studentId').value = s.id;
     document.getElementById('studentCode').value = s.studentCode || '';
+    if (document.getElementById('admissionNo')) document.getElementById('admissionNo').value = s.admissionNo || '';
+    if (document.getElementById('studentAnyDisease')) document.getElementById('studentAnyDisease').value = s.anyDisease || 'No';
+    if (document.getElementById('studentDiseaseDetails')) document.getElementById('studentDiseaseDetails').value = s.diseaseDetails || '';
+    toggleStudentDiseaseDetails();
     document.getElementById('fullName').value = s.fullName;
     document.getElementById('fatherName').value = s.fatherName || '';
     if (document.getElementById('studentDob')) document.getElementById('studentDob').value = s.dob || '';
     if (document.getElementById('admissionDate')) document.getElementById('admissionDate').value = normalizeDateInputValue(s.admissionDate || s.createdAt || '');
     document.getElementById('classGrade').value = s.classGrade;
+    if (document.getElementById('studentSection')) document.getElementById('studentSection').value = s.section || 'General';
     document.getElementById('campusName').value = s.campusName || '';
     document.getElementById('parentPhone').value = s.parentPhone;
     if (document.getElementById('studentNonDigital')) document.getElementById('studentNonDigital').checked = isStudentNonDigital(s);
