@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="images/logo.png">
     <link rel="stylesheet" href="style.css?v=20260603-kids-roots-jand-brand">
     <link rel="stylesheet" href="student_schedule_theme.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@latest" defer></script>
 </head>
 
 <body>
@@ -113,10 +113,14 @@
         </main>
     </div>
 
-    <script src="auth.js?v=20260520-sidebar-requested-order"></script>
-    <script src="script.js?v=20260520-sidebar-classes-restore"></script>
+    <script src="auth.js?v=20260520-sidebar-requested-order" defer></script>
     <script>
-        if (window.lucide) window.lucide.createIcons();
+        // The scheduling hub only needs auth and icons. Loading the full CRM
+        // script here also connects Socket.IO and runs the global SQL sync.
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!window.lucide?.createIcons) return;
+            window.lucide.createIcons();
+        }, { once: true });
     </script>
 </body>
 
