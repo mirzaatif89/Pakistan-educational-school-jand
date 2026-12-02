@@ -84,7 +84,7 @@ function renderBanners() {
     section.hidden = false;
     activeBannerIndex = Math.min(activeBannerIndex, activeBanners.length - 1);
     track.innerHTML = activeBanners.map((banner, index) => {
-        const image = `<img src="${escapeHtml(banner.imageUrl)}" alt="${escapeHtml(text(banner.title, 'School banner'))}">`;
+        const image = `<img src="${escapeHtml(banner.imageUrl)}" alt="${escapeHtml(text(banner.title, 'School banner'))}" loading="lazy">`;
         const media = text(banner.linkUrl, '')
             ? `<a class="website-banner-media" href="${escapeHtml(banner.linkUrl)}">${image}</a>`
             : `<div class="website-banner-media">${image}</div>`;

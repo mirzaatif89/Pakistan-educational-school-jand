@@ -1679,7 +1679,7 @@ function getTeacherInitial(name) {
 
 function buildStudentAvatarMarkup(student) {
     if (student.profileImage) {
-        return `<img src="${student.profileImage}" alt="${student.fullName || 'Student'}">`;
+        return `<img src="${student.profileImage}" alt="${student.fullName || 'Student'}" loading="lazy">`;
     }
     return getStudentInitial(student.fullName);
 }
@@ -4877,7 +4877,7 @@ async function updateDashboardBannerStats(records) {
     try {
         let banners = Array.isArray(records) ? records : null;
         if (!banners) {
-            const response = await fetch(`${API_BASE_URL}/banners`);
+            const response = await fetch(`${API_BASE_URL}/banners?includeInactive=true&limit=500`);
             const data = await response.json();
             banners = Array.isArray(data.banners) ? data.banners : [];
         }

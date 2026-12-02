@@ -1568,7 +1568,7 @@
                 const bannerId = String(banner.id || banner.imageUrl || '').trim();
                 const title = String(banner.title || 'School Announcement').trim();
                 const subtitle = String(banner.subtitle || '').trim();
-                const imageMarkup = `<img src="${escapeHtml(banner.imageUrl)}" alt="${escapeHtml(title)}">`;
+                const imageMarkup = `<img src="${escapeHtml(banner.imageUrl)}" alt="${escapeHtml(title)}" loading="lazy">`;
                 const mediaMarkup = String(banner.linkUrl || '').trim()
                     ? `<a class="teacher-portal-ad-link" href="${escapeHtml(banner.linkUrl)}" target="_blank" rel="noopener">${imageMarkup}</a>`
                     : `<div class="teacher-portal-ad-media">${imageMarkup}</div>`;

@@ -2047,13 +2047,64 @@ app.post('/api/active-sessions/logout', authenticateToken, (req, res) => {
     });
 });
 
+function formatStudentSummary(record) {
+    const raw = record && typeof record.toJSON === 'function' ? record.toJSON() : record;
+    const profileImage = String(raw?.profileImage || '').trim();
+    const hasInlineProfileImage = profileImage.startsWith('data:image/')
+        || raw?.hasInlineProfileImage === true
+        || Number(raw?.hasInlineProfileImage) === 1;
+    const publicRecord = { ...(raw || {}) };
+    delete publicRecord.hasInlineProfileImage;
+    return {
+        ...publicRecord,
+        profileImage: hasInlineProfileImage
+            ? `/api/students/${encodeURIComponent(String(raw?.id || ''))}/image?v=${encodeURIComponent(String(new Date(raw?.updatedAt || 0).getTime() || 0))}`
+            : profileImage
+    };
+}
+
+async function findStudentSummaries(where) {
+    const records = await sequelize.models.Student.findAll({
+        attributes: {
+            exclude: ['profileImage', 'plainPassword'],
+            include: [[
+                sequelize.literal("CASE WHEN profileImage LIKE 'data:image/%' THEN 1 ELSE 0 END"),
+                'hasInlineProfileImage'
+            ]]
+        },
+        where
+    });
+    return records.map(formatStudentSummary);
+}
+
+app.get('/api/students/:id/image', async (req, res) => {
+    if (!sequelize) return res.status(503).send('Database offline');
+
+    try {
+        const student = await sequelize.models.Student.findByPk(req.params.id, { attributes: ['profileImage'] });
+        const storedImage = String(student?.profileImage || '').trim();
+        const match = storedImage.match(/^data:(image\/(?:jpeg|png|webp|gif|bmp|avif|svg\+xml));base64,([A-Za-z0-9+/=\r\n]+)$/i);
+        if (!match) return res.status(404).send('Student image not found.');
+
+        const image = Buffer.from(match[2], 'base64');
+        if (!image.length) return res.status(404).send('Student image not found.');
+        res.set({
+            'Content-Type': match[1].toLowerCase(),
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': 'sandbox'
+        });
+        return res.send(image);
+    } catch (error) {
+        return res.status(500).send(error.message || 'Student image could not be loaded.');
+    }
+});
+
 app.get('/api/students', async (req, res) => {
     if (!sequelize) return res.status(503).json({ error: 'Database offline' });
 
     try {
-        const students = await sequelize.models.Student.findAll({
-            attributes: { exclude: ['plainPassword'] }
-        });
+        const students = await findStudentSummaries();
         res.json(students);
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -2462,12 +2513,52 @@ function normalizeBannerPlacement(value) {
 
 function formatBanner(record) {
     const raw = record && typeof record.toJSON === 'function' ? record.toJSON() : record;
+    const storedImageUrl = String(raw?.imageUrl || '').trim();
+    const hasInlineImage = storedImageUrl.startsWith('data:image/')
+        || raw?.hasInlineImage === true
+        || Number(raw?.hasInlineImage) === 1;
+    const imageUrl = hasInlineImage
+        ? `/api/banners/${encodeURIComponent(String(raw?.id || ''))}/image?v=${encodeURIComponent(String(new Date(raw?.updatedAt || 0).getTime() || 0))}`
+        : storedImageUrl;
+    const publicRecord = { ...(raw || {}) };
+    delete publicRecord.hasInlineImage;
     return {
-        ...raw,
+        ...publicRecord,
+        imageUrl,
         placement: normalizeBannerPlacement(raw?.placement),
         displayOrder: Number(raw?.displayOrder || 0),
         isActive: raw?.isActive !== false
     };
+}
+
+const BANNER_SUMMARY_CACHE_TTL_MS = 15_000;
+const bannerSummaryCache = new Map();
+
+async function findBannerSummaries(where, pagination = {}) {
+    const cacheKey = `${String(where?.placement || 'all')}:${where?.isActive === false ? 'inactive' : where?.isActive === true ? 'active' : 'any'}:${pagination.limit || 'all'}:${pagination.offset || 0}`;
+    const cached = bannerSummaryCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.banners;
+
+    const imageUrlWithoutInlineData = [
+        sequelize.literal("CASE WHEN imageUrl LIKE 'data:%' THEN NULL ELSE imageUrl END"),
+        'imageUrl'
+    ];
+    const inlineImageFlag = [
+        sequelize.literal("CASE WHEN imageUrl LIKE 'data:%' THEN 1 ELSE 0 END"),
+        'hasInlineImage'
+    ];
+    const records = await sequelize.models.Banner.findAll({
+        attributes: [
+            'id', 'title', 'subtitle', 'linkUrl', 'placement', 'displayOrder', 'isActive', 'updatedAt',
+            imageUrlWithoutInlineData, inlineImageFlag
+        ],
+        where,
+        ...(pagination.limit ? { limit: pagination.limit, offset: pagination.offset || 0 } : {}),
+        order: [['displayOrder', 'ASC'], ['updatedAt', 'DESC']]
+    });
+    const banners = records.map(formatBanner);
+    bannerSummaryCache.set(cacheKey, { banners, expiresAt: Date.now() + BANNER_SUMMARY_CACHE_TTL_MS });
+    return banners;
 }
 
 app.get('/api/banners', async (_req, res) => {
@@ -2475,14 +2566,51 @@ app.get('/api/banners', async (_req, res) => {
 
     try {
         const placement = normalizeBannerPlacement(_req.query?.placement);
-        const where = _req.query?.placement ? { placement } : undefined;
-        const records = await sequelize.models.Banner.findAll({
-            where,
-            order: [['displayOrder', 'ASC'], ['updatedAt', 'DESC']]
-        });
-        res.json({ success: true, banners: records.map(formatBanner) });
+        const includeInactive = String(_req.query?.includeInactive || '').toLowerCase() === 'true';
+        const where = {
+            ...(_req.query?.placement ? { placement } : {}),
+            ...(!includeInactive ? { isActive: true } : {})
+        };
+        const requestedLimit = Number.parseInt(_req.query?.limit, 10);
+        const limit = Number.isFinite(requestedLimit)
+            ? Math.max(1, Math.min(requestedLimit, 500))
+            : (includeInactive ? 500 : 6);
+        const requestedOffset = Number.parseInt(_req.query?.offset, 10);
+        const requestedPage = Number.parseInt(_req.query?.page, 10);
+        const offset = Number.isFinite(requestedOffset)
+            ? Math.max(0, requestedOffset)
+            : (Number.isFinite(requestedPage) ? Math.max(0, requestedPage) * limit : 0);
+        const banners = await findBannerSummaries(where, { limit, offset });
+        res.set('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+        res.json({ success: true, banners, pagination: { limit, offset, hasMore: banners.length === limit } });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.get('/api/banners/:id/image', async (req, res) => {
+    if (!sequelize) return res.status(503).send('Database offline');
+
+    try {
+        const record = await sequelize.models.Banner.findByPk(req.params.id, {
+            attributes: ['imageUrl']
+        });
+        const storedImageUrl = String(record?.imageUrl || '').trim();
+        const match = storedImageUrl.match(/^data:(image\/(?:jpeg|png|webp|gif|bmp|avif|svg\+xml));base64,([A-Za-z0-9+/=\r\n]+)$/i);
+        if (!match) return res.status(404).send('Banner image not found.');
+
+        const image = Buffer.from(match[2], 'base64');
+        if (!image.length) return res.status(404).send('Banner image not found.');
+
+        res.set({
+            'Content-Type': match[1].toLowerCase(),
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': 'sandbox'
+        });
+        return res.send(image);
+    } catch (err) {
+        return res.status(500).send(err.message || 'Banner image could not be loaded.');
     }
 });
 
@@ -2492,14 +2620,23 @@ app.post('/api/banners', async (req, res) => {
     try {
         const payload = req.body || {};
         const title = String(payload.title || '').trim();
-        const imageUrl = String(payload.imageUrl || '').trim();
+        let imageUrl = String(payload.imageUrl || '').trim();
 
         if (!title || !imageUrl) {
             return res.status(400).json({ success: false, message: 'Banner title and image are required.' });
         }
 
+        const bannerId = String(payload.id || `BANNER-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+        if (imageUrl.startsWith(`/api/banners/${encodeURIComponent(bannerId)}/image`)) {
+            const existingBanner = await sequelize.models.Banner.findByPk(bannerId, { attributes: ['imageUrl'] });
+            if (!existingBanner?.imageUrl) {
+                return res.status(400).json({ success: false, message: 'The existing banner image could not be found.' });
+            }
+            imageUrl = String(existingBanner.imageUrl);
+        }
+
         const banner = {
-            id: payload.id || `BANNER-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            id: bannerId,
             title,
             subtitle: String(payload.subtitle || '').trim(),
             imageUrl,
@@ -2510,12 +2647,10 @@ app.post('/api/banners', async (req, res) => {
         };
 
         await sequelize.models.Banner.upsert(banner);
-        const records = await sequelize.models.Banner.findAll({
-            order: [['displayOrder', 'ASC'], ['updatedAt', 'DESC']]
-        });
-        const banners = records.map(formatBanner);
+        bannerSummaryCache.clear();
+        const banners = await findBannerSummaries(undefined);
         io.emit('banners_update', banners);
-        res.json({ success: true, banner: formatBanner(banner), banners });
+        res.json({ success: true, banner: banners.find((record) => String(record.id) === bannerId), banners });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });
     }
@@ -2526,10 +2661,8 @@ app.delete('/api/banners/:id', async (req, res) => {
 
     try {
         const deletedCount = await sequelize.models.Banner.destroy({ where: { id: req.params.id } });
-        const records = await sequelize.models.Banner.findAll({
-            order: [['displayOrder', 'ASC'], ['updatedAt', 'DESC']]
-        });
-        const banners = records.map(formatBanner);
+        bannerSummaryCache.clear();
+        const banners = await findBannerSummaries(undefined);
         io.emit('banners_update', banners);
         res.json({ success: true, deleted: deletedCount > 0, banners });
     } catch (err) {
@@ -2996,6 +3129,22 @@ app.post('/api/students', authenticateToken, async (req, res) => {
             ? await Student.findAll({ where: { id: ids }, attributes: ['id'] })
             : [];
         const existingIds = new Set(existingRows.map((row) => String(row.id)));
+        const imageReferenceItems = data.filter((item) => {
+            const id = String(item?.id || '').trim();
+            return id && String(item?.profileImage || '').startsWith(`/api/students/${encodeURIComponent(id)}/image`);
+        });
+        if (imageReferenceItems.length) {
+            const imageIds = imageReferenceItems.map((item) => String(item.id).trim());
+            const imageRows = await Student.findAll({ where: { id: imageIds }, attributes: ['id', 'profileImage'] });
+            const imageById = new Map(imageRows.map((row) => [String(row.id), String(row.profileImage || '')]));
+            for (const item of imageReferenceItems) {
+                const savedImage = imageById.get(String(item.id).trim());
+                if (!savedImage) {
+                    return res.status(400).json({ success: false, message: 'An existing student image could not be found.' });
+                }
+                item.profileImage = savedImage;
+            }
+        }
 
         const needsEdit = data.some((item) => {
             const id = String(item?.id || '').trim();
@@ -3045,7 +3194,7 @@ app.post('/api/students', authenticateToken, async (req, res) => {
             });
         }
 
-        const allStudents = await Student.findAll();
+        const allStudents = await findStudentSummaries();
         io.emit('students_update', allStudents);
         res.json({ success: true });
     } catch (err) {
@@ -3078,7 +3227,7 @@ app.delete('/api/students/:id', authenticateToken, async (req, res) => {
             return res.status(404).json({ success: false, message: 'Student not found.' });
         }
 
-        const allStudents = await Student.findAll();
+        const allStudents = await findStudentSummaries();
         io.emit('students_update', allStudents);
         res.json({ success: true, message: 'Student deleted successfully.' });
     } catch (err) {
@@ -3450,7 +3599,7 @@ app.post('/api/fees/manual-payment', async (req, res) => {
             });
         }
 
-        const allStudents = await Student.findAll();
+        const allStudents = await findStudentSummaries();
         io.emit('students_update', allStudents);
         io.emit('fee_payment_update', { payment: paymentRow });
 
@@ -3550,7 +3699,7 @@ app.post('/api/fees/mark-unpaid', async (req, res) => {
             await Student.update({ feesStatus: 'Pending', paymentDate: null }, { where: { id: sid } });
         }
 
-        const allStudents = await Student.findAll();
+        const allStudents = await findStudentSummaries();
         io.emit('students_update', allStudents);
         io.emit('fee_payment_update', { studentId: sid, feeMonth: month, status: 'Voided' });
 
@@ -3700,7 +3849,7 @@ app.get('/api/fees/pay/:token', async (req, res) => {
             });
         }
 
-        const allStudents = await Student.findAll();
+        const allStudents = await findStudentSummaries();
         io.emit('students_update', allStudents);
         io.emit('fee_payment_update', { payment: paymentRow });
 
@@ -4704,6 +4853,16 @@ async function ensureTableColumns(tableName, columnDefinitions) {
     }
 }
 
+async function ensureTableIndex(modelName, indexName, fields) {
+    const model = sequelize.models[modelName];
+    if (!model) return;
+    const queryInterface = sequelize.getQueryInterface();
+    const tableName = model.getTableName();
+    const indexes = await queryInterface.showIndex(tableName);
+    if (indexes.some((index) => index.name === indexName)) return;
+    await queryInterface.addIndex(tableName, fields, { name: indexName });
+}
+
 async function ensureLegacySchema() {
     await ensureTableColumns('Students', {
         studentCode: { type: DataTypes.STRING, allowNull: true },
@@ -4837,6 +4996,10 @@ async function ensureLegacySchema() {
         reviewedAt: { type: DataTypes.STRING, allowNull: true },
         reviewEmailSentAt: { type: DataTypes.STRING, allowNull: true }
     });
+
+    await ensureTableIndex('FeePayment', 'idx_fee_payment_status_paid_at', ['status', 'paidAt']);
+    await ensureTableIndex('FeePayment', 'idx_fee_payment_student_id', ['studentId']);
+    await ensureTableIndex('StudentAttendance', 'idx_student_attendance_date', [{ name: 'date', length: 10 }]);
 }
 
 async function startServer() {

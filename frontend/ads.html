@@ -402,15 +402,31 @@
             }[char]));
         }
 
-        function readBannerFile(file) {
-            return new Promise((resolve, reject) => {
-                if (!file) return resolve('');
-                if (!file.type.startsWith('image/')) return reject(new Error('Please upload an image file only.'));
+        async function readBannerFile(file) {
+            if (!file) return '';
+            if (!file.type.startsWith('image/')) throw new Error('Please upload an image file only.');
+
+            const readAsDataUrl = (value) => new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = () => resolve(String(reader.result || ''));
                 reader.onerror = () => reject(new Error('Image could not be read.'));
-                reader.readAsDataURL(file);
+                reader.readAsDataURL(value);
             });
+
+            try {
+                if (!window.createImageBitmap) return await readAsDataUrl(file);
+                const bitmap = await createImageBitmap(file);
+                const scale = Math.min(1, 1800 / bitmap.width, 1800 / bitmap.height);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                bitmap.close?.();
+                const optimized = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
+                return await readAsDataUrl(optimized && optimized.size < file.size ? optimized : file);
+            } catch (_error) {
+                return readAsDataUrl(file);
+            }
         }
 
         function getNextBannerOrder() {
@@ -459,7 +475,7 @@
             const sortedBanners = [...bannerRecords].sort((a, b) => Number(a.displayOrder || 0) - Number(b.displayOrder || 0));
             list.innerHTML = sortedBanners.map((banner) => `
                 <article class="banner-card">
-                    <img class="banner-thumb" src="${escapeHtml(banner.imageUrl)}" alt="${escapeHtml(banner.title)}">
+                    <img class="banner-thumb" src="${escapeHtml(banner.imageUrl)}" alt="${escapeHtml(banner.title)}" loading="lazy">
                     <div class="banner-meta">
                         <div class="banner-pill-row">
                             <span class="banner-pill${banner.isActive ? '' : ' inactive'}">${banner.isActive ? 'Active' : 'Inactive'}</span>
@@ -493,7 +509,7 @@
                 if (window.lucide) window.lucide.createIcons();
             }
             try {
-                const response = await fetch(`${API_BASE_URL}/banners?placement=ad`);
+                const response = await fetch(`${API_BASE_URL}/banners?placement=ad&includeInactive=true&limit=500`);
                 const data = await response.json();
                 if (!response.ok || data.success === false) {
                     throw new Error(data.message || 'Ads could not be loaded.');
